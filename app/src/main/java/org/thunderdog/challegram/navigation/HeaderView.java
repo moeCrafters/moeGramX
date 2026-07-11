@@ -2887,6 +2887,7 @@ public class HeaderView extends FrameLayoutFix implements View.OnClickListener, 
     if (filling != null) {
       filling.performDestroy();
     }
+    backButton.performDestroy();
   }
 
   public static void reverseChildrenDirection (ViewGroup group) {

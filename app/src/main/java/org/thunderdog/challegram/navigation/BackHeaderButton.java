@@ -22,8 +22,14 @@ import android.view.View;
 
 import androidx.annotation.Nullable;
 
+import org.drinkless.tdlib.TdApi;
 import org.thunderdog.challegram.BaseActivity;
 import org.thunderdog.challegram.core.Lang;
+import org.thunderdog.challegram.loader.AvatarReceiver;
+import org.thunderdog.challegram.telegram.GlobalAccountListener;
+import org.thunderdog.challegram.telegram.Tdlib;
+import org.thunderdog.challegram.telegram.TdlibAccount;
+import org.thunderdog.challegram.telegram.TdlibManager;
 import org.thunderdog.challegram.theme.ColorId;
 import org.thunderdog.challegram.theme.Theme;
 import org.thunderdog.challegram.theme.ThemeDelegate;
@@ -37,8 +43,10 @@ import me.vkryl.android.animator.BounceAnimator;
 import me.vkryl.android.util.SingleViewProvider;
 import me.vkryl.core.ColorUtils;
 import me.vkryl.core.MathUtils;
+import me.vkryl.core.lambda.Destroyable;
+import moe.kirao.mgx.MoexConfig;
 
-public class BackHeaderButton extends HeaderButton implements View.OnClickListener {
+public class BackHeaderButton extends HeaderButton implements View.OnClickListener, GlobalAccountListener, MoexConfig.SettingsChangeListener, Destroyable {
   public static final int TYPE_NONE = 1;
   public static final int TYPE_MENU = 2;
   public static final int TYPE_BACK = 3;
@@ -49,6 +57,8 @@ public class BackHeaderButton extends HeaderButton implements View.OnClickListen
 
   private HeaderView parentHeader;
   private final Paint paint;
+  private boolean allowAccountAvatar;
+  private @Nullable AvatarReceiver avatarReceiver;
 
   public BackHeaderButton (Context context) {
     super(context);
@@ -56,6 +66,94 @@ public class BackHeaderButton extends HeaderButton implements View.OnClickListen
     paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
     paint.setStrokeWidth(Screen.dp(2f));
     paint.setColor(Theme.headerBackColor());
+  }
+
+  public void allowAccountAvatar () {
+    this.allowAccountAvatar = true;
+  }
+
+  private void updateAvatar () {
+    if (!MoexConfig.headerAvatar) {
+      if (avatarReceiver != null) {
+        avatarReceiver.clear();
+        invalidate();
+      }
+      return;
+    }
+    if (avatarReceiver == null) {
+      avatarReceiver = new AvatarReceiver(this);
+      layoutAvatar();
+    }
+    TdlibManager manager = TdlibManager.instance();
+    Tdlib tdlib = manager.currentNoWakeup();
+    avatarReceiver.requestUser(tdlib, manager.currentAccount().getKnownUserId(), AvatarReceiver.Options.NONE);
+    invalidate();
+  }
+
+  private void layoutAvatar () {
+    if (avatarReceiver != null) {
+      int centerX = getPaddingLeft() + getMeasuredWidth() / 2;
+      int centerY = getMeasuredHeight() / 2;
+      int radius = Screen.dp(15f);
+      avatarReceiver.setBounds(centerX - radius, centerY - radius, centerX + radius, centerY + radius);
+    }
+  }
+
+  @Override
+  protected void onLayout (boolean changed, int left, int top, int right, int bottom) {
+    super.onLayout(changed, left, top, right, bottom);
+    layoutAvatar();
+  }
+
+  @Override
+  protected void onAttachedToWindow () {
+    super.onAttachedToWindow();
+    if (allowAccountAvatar) {
+      if (avatarReceiver != null) {
+        avatarReceiver.attach();
+      }
+      TdlibManager.instance().global().addAccountListener(this);
+      MoexConfig.instance().addSettingsListener(this);
+      updateAvatar();
+    }
+  }
+
+  @Override
+  protected void onDetachedFromWindow () {
+    super.onDetachedFromWindow();
+    if (allowAccountAvatar) {
+      if (avatarReceiver != null) {
+        avatarReceiver.detach();
+      }
+      TdlibManager.instance().global().removeAccountListener(this);
+      MoexConfig.instance().removeSettingsListener(this);
+    }
+  }
+
+  @Override
+  public void performDestroy () {
+    if (avatarReceiver != null) {
+      avatarReceiver.destroy();
+    }
+  }
+
+  @Override
+  public void onSettingsChanged (String key, Object newSettings, Object oldSettings) {
+    if (key.equals(MoexConfig.KEY_HEADER_AVATAR)) {
+      updateAvatar();
+    }
+  }
+
+  @Override
+  public void onAccountSwitched (TdlibAccount newAccount, TdApi.User profile, int reason, TdlibAccount oldAccount) {
+    updateAvatar();
+  }
+
+  @Override
+  public void onAccountProfileChanged (TdlibAccount account, TdApi.User profile, boolean isCurrent, boolean isLoaded) {
+    if (isCurrent) {
+      updateAvatar();
+    }
   }
 
   private int color;
@@ -168,9 +266,33 @@ public class BackHeaderButton extends HeaderButton implements View.OnClickListen
 
     boolean reverseAngle = Lang.rtl() != this.reverseAngle;
 
-    c.save();
-    c.translate(getPaddingLeft() + getMeasuredWidth() / 2, getMeasuredHeight() / 2);
+    int centerX = getPaddingLeft() + getMeasuredWidth() / 2;
+    int centerY = getMeasuredHeight() / 2;
     float scale = 1f - Math.min(factor, 1f) * .12f;
+    float badgeVisibility = MathUtils.clamp(1f - factor) * menuHintBadgeVisible.getFloatValue();
+
+    float avatarFactor = MoexConfig.headerAvatar && avatarReceiver != null && !avatarReceiver.isEmpty() ? 1f - MathUtils.clamp(factor) : 0f;
+    if (avatarFactor > 0f) {
+      c.save();
+      c.scale(scale, scale, centerX, centerY);
+      avatarReceiver.setPaintAlpha(avatarFactor);
+      if (avatarReceiver.needPlaceholder()) {
+        avatarReceiver.drawPlaceholderRounded(c, avatarReceiver.getDisplayRadius(), ColorUtils.alphaColor(avatarFactor, Theme.placeholderColor()));
+      }
+      avatarReceiver.draw(c);
+      avatarReceiver.restorePaintAlpha();
+      if (badgeVisibility > 0f) {
+        // Top corner of the avatar shape, mirroring DrawAlgorithms.drawOnline
+        float displayRadius = avatarReceiver.getDisplayRadius();
+        float cornerOffset = displayRadius - displayRadius * (float) Math.sin(Math.toRadians(45f));
+        float badgeCenterX = Lang.rtl() ? avatarReceiver.getLeft() + cornerOffset : avatarReceiver.getRight() - cornerOffset;
+        drawMenuBadge(c, badgeCenterX, avatarReceiver.getTop() + cornerOffset, badgeVisibility);
+      }
+      c.restore();
+    }
+
+    c.save();
+    c.translate(centerX, centerY);
     c.scale(scale, scale);
     int _9 = Screen.dp(9f);
     int _85 = Screen.dp(8.5f);
@@ -181,7 +303,6 @@ public class BackHeaderButton extends HeaderButton implements View.OnClickListen
 
     if (factor <= 1f) {
       c.rotate(factor * (reverseAngle ? -180f : 180f));
-      c.drawLine(-_9, 0, _9 - _1 * factor, 0, paint);
 
       final float startY = _5 + _35 * Math.abs(factor);
       final float endY = _5 * (1 - Math.abs(factor)) - _05 * Math.abs(factor);
@@ -195,17 +316,21 @@ public class BackHeaderButton extends HeaderButton implements View.OnClickListen
         endX = _9 - _05 * Math.abs(factor);
       }
 
-      c.drawLine(startX, -startY, endX, -endY, paint);
-      c.drawLine(startX, startY, endX, endY, paint);
+      if (avatarFactor < 1f) {
+        int lineColor = paint.getColor();
+        if (avatarFactor > 0f) {
+          paint.setColor(ColorUtils.alphaColor(factor, lineColor));
+        }
+        c.drawLine(-_9, 0, _9 - _1 * factor, 0, paint);
+        c.drawLine(startX, -startY, endX, -endY, paint);
+        c.drawLine(startX, startY, endX, endY, paint);
+        if (avatarFactor > 0f) {
+          paint.setColor(lineColor);
+        }
+      }
 
-      float badgeCenterX = endX;
-      float badgeCenterY = -endY - Screen.dp(1.5f);
-      float badgeVisibility = MathUtils.clamp(1f - factor) * menuHintBadgeVisible.getFloatValue();
-      if (badgeVisibility > 0f) {
-        int cutoutColor = parentHeader.getFilling().getColor();
-        int badgeColor = ColorUtils.alphaColor(MathUtils.clamp(badgeVisibility), menuHintBadgeColor.getIntValue());
-        c.drawCircle(badgeCenterX, badgeCenterY, Screen.dp(4.5f) * badgeVisibility, Paints.fillingPaint(cutoutColor));
-        c.drawCircle(badgeCenterX, badgeCenterY, Screen.dp(3f) * badgeVisibility, Paints.fillingPaint(badgeColor));
+      if (badgeVisibility > 0f && avatarFactor == 0f) {
+        drawMenuBadge(c, endX, -endY - Screen.dp(1.5f), badgeVisibility);
       }
     } else {
       float factor = this.factor - 1f;
@@ -233,5 +358,12 @@ public class BackHeaderButton extends HeaderButton implements View.OnClickListen
     }
 
     c.restore();
+  }
+
+  private void drawMenuBadge (Canvas c, float centerX, float centerY, float visibility) {
+    int cutoutColor = parentHeader.getFilling().getColor();
+    int badgeColor = ColorUtils.alphaColor(MathUtils.clamp(visibility), menuHintBadgeColor.getIntValue());
+    c.drawCircle(centerX, centerY, Screen.dp(4.5f) * visibility, Paints.fillingPaint(cutoutColor));
+    c.drawCircle(centerX, centerY, Screen.dp(3f) * visibility, Paints.fillingPaint(badgeColor));
   }
 }

@@ -83,4 +83,5 @@
   <item name="btn_setPersonalChannel" type="id" />
   <item name="btn_toggleEdgeAnimSide" type="id" />
   <item name="btn_profileChannel" type="id" />
+  <item name="btn_headerAvatar" type="id" />
 </resources>

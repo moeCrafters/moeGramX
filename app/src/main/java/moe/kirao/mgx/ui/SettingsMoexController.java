@@ -146,6 +146,9 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
       showRoundVideoCameraOptions();
     } else if (viewId == R.id.btn_toggleEdgeAnimSide) {
       handleSettingClick(v, adapter);
+    } else if (viewId == R.id.btn_headerAvatar) {
+      MoexConfig.instance().toggleHeaderAvatar();
+      adapter.updateValuedSettingById(viewId);
     }
   }
 
@@ -409,6 +412,8 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
               view.setData(R.string.Ask);
               break;
           }
+        } else if (itemId == R.id.btn_headerAvatar) {
+          view.getToggler().setRadioEnabled(MoexConfig.headerAvatar, isUpdate);
         }
       }
     };
@@ -423,6 +428,8 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
         items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_hideMessagesBadge, 0, R.string.hideMessagesBadge));
         items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
         items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_headerText, 0, R.string.changeHeaderText));
+        items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
+        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_headerAvatar, 0, R.string.HeaderAvatar));
         if (Config.EDGE_TO_EDGE_AVAILABLE) {
           items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
           items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_toggleEdgeAnimSide, 0, R.string.RightSwipeEdgeAnimation).setLongId(Settings.SETTING_FLAG_FORCE_DEFAULT_ANIMATION_FOR_RIGHT_SWIPE_EDGE).setBoolValue(true));

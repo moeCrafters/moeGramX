@@ -57,6 +57,7 @@ public class MoexConfig {
   public static final String KEY_DISABLE_PROXY_ON_VPN = "disable_proxy_on_vpn";
   public static final String KEY_AUTO_PAUSE_MEDIA_TYPES = "auto_pause_media_types";
   public static final String KEY_AUTO_PAUSE_RESUME = "auto_pause_resume_system_playback";
+  public static final String KEY_HEADER_AVATAR = "header_avatar";
 
   public static final int START_WITH_FRONT = 0;
   public static final int START_WITH_REAR = 1;
@@ -98,6 +99,7 @@ public class MoexConfig {
   public static boolean quickFeatured = instance().getBoolean(KEY_CHAT_QUICK_FEATURED, false);
   public static boolean disableProxyOnVpn = instance().getBoolean(KEY_DISABLE_PROXY_ON_VPN, false);
   public static boolean autoPauseResumeSystemPlayback = instance().getBoolean(KEY_AUTO_PAUSE_RESUME, false);
+  public static boolean headerAvatar = instance().getBoolean(KEY_HEADER_AVATAR, false);
 
   private MoexConfig () {
     File configDir = new File(AppContext.get().getFilesDir(), "moexconf");
@@ -404,5 +406,10 @@ public class MoexConfig {
   public void setAutoPauseResumeSystemPlayback (boolean value) {
     autoPauseResumeSystemPlayback = value;
     putBoolean(KEY_AUTO_PAUSE_RESUME, value);
+  }
+
+  public void toggleHeaderAvatar () {
+    putBoolean(KEY_HEADER_AVATAR, headerAvatar ^= true);
+    notifyClientListeners(KEY_HEADER_AVATAR, headerAvatar, !headerAvatar);
   }
 }

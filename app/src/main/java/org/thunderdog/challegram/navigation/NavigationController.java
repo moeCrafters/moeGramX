@@ -394,6 +394,7 @@ public class NavigationController implements Future<View>, ThemeChangeListener, 
     contentWrapper.setId(R.id.nav_wrapper);
 
     headerView = new HeaderView(context);
+    headerView.getBackButton().allowAccountAvatar();
     headerView.initWithController(this);
     headerView.setId(R.id.nav_header);
 
