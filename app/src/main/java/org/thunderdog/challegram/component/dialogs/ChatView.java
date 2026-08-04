@@ -28,6 +28,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import org.drinkless.tdlib.TdApi;
 import org.thunderdog.challegram.R;
+import org.thunderdog.challegram.component.chat.MediaPreview;
 import org.thunderdog.challegram.config.Config;
 import org.thunderdog.challegram.core.Lang;
 import org.thunderdog.challegram.data.AvatarPlaceholder;
@@ -48,6 +49,7 @@ import org.thunderdog.challegram.theme.PropertyId;
 import org.thunderdog.challegram.theme.Theme;
 import org.thunderdog.challegram.theme.ThemeManager;
 import org.thunderdog.challegram.tool.DrawAlgorithms;
+import org.thunderdog.challegram.tool.Drawables;
 import org.thunderdog.challegram.tool.Fonts;
 import org.thunderdog.challegram.tool.Icons;
 import org.thunderdog.challegram.tool.Paints;
@@ -179,6 +181,7 @@ public class ChatView extends BaseView implements TdlibSettingsManager.Preferenc
   private final AvatarReceiver avatarReceiver;
   private final ComplexReceiver emojiStatusReceiver;
   private final ComplexReceiver textMediaReceiver;
+  private final ComplexReceiver mediaPreviewReceiver;
   private final ComplexReceiver reactionsReceiver;
 
   private final BoolAnimator isSelected = new BoolAnimator(this, AnimatorUtils.DECELERATE_INTERPOLATOR, 180l);
@@ -203,6 +206,8 @@ public class ChatView extends BaseView implements TdlibSettingsManager.Preferenc
     avatarReceiver.setBounds(getAvatarLeft(chatListMode), getAvatarTop(chatListMode), getAvatarLeft(chatListMode) + getAvatarSize(chatListMode), getAvatarTop(chatListMode) + getAvatarSize(chatListMode));
     textMediaReceiver = new ComplexReceiver(this)
       .setUpdateListener(refreshRateLimiter);
+    mediaPreviewReceiver = new ComplexReceiver(this)
+      .setUpdateListener(refreshRateLimiter);
     setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
   }
 
@@ -213,6 +218,7 @@ public class ChatView extends BaseView implements TdlibSettingsManager.Preferenc
   public void setAnimationsDisabled (boolean disabled) {
     avatarReceiver.setAnimationDisabled(disabled);
     textMediaReceiver.setAnimationDisabled(disabled);
+    mediaPreviewReceiver.setAnimationDisabled(disabled);
     emojiStatusReceiver.setAnimationDisabled(disabled);
     reactionsReceiver.setAnimationDisabled(disabled);
   }
@@ -347,6 +353,7 @@ public class ChatView extends BaseView implements TdlibSettingsManager.Preferenc
   public void attach () {
     avatarReceiver.attach();
     textMediaReceiver.attach();
+    mediaPreviewReceiver.attach();
     emojiStatusReceiver.attach();
     reactionsReceiver.attach();
   }
@@ -354,6 +361,7 @@ public class ChatView extends BaseView implements TdlibSettingsManager.Preferenc
   public void detach () {
     avatarReceiver.detach();
     textMediaReceiver.detach();
+    mediaPreviewReceiver.detach();
     emojiStatusReceiver.detach();
     reactionsReceiver.detach();
   }
@@ -444,8 +452,18 @@ public class ChatView extends BaseView implements TdlibSettingsManager.Preferenc
     }
   }
 
+  private void requestMediaPreview () {
+    MediaPreview mediaPreview = chat != null ? chat.getMediaPreview() : null;
+    if (mediaPreview != null) {
+      mediaPreview.requestFiles(mediaPreviewReceiver, false);
+    } else {
+      mediaPreviewReceiver.clear();
+    }
+  }
+
   private void requestContent () {
     requestTextContent();
+    requestMediaPreview();
     requestEmojiStatus();
     requestReactionFiles();
     if (chat != null) {
@@ -554,6 +572,7 @@ public class ChatView extends BaseView implements TdlibSettingsManager.Preferenc
   public boolean invalidateContent (Object cause) {
     if (this.chat == cause) {
       requestTextContent();
+      requestMediaPreview();
       requestEmojiStatus();
       requestReactionFiles();
       return true;
@@ -731,9 +750,23 @@ public class ChatView extends BaseView implements TdlibSettingsManager.Preferenc
             textTop += getSingleLineOffset(chatListMode);
           }
         }
+        int prefixX = chat.getTextLeft();
+        MediaPreview mediaPreview = chat.getMediaPreview();
+        if (mediaPreview != null) {
+          int size = mediaPreview.getWidth();
+          int previewY = textTop + text.getLineHeight(false) / 2 - size / 2;
+          int previewX = rtl ? viewWidth - prefixX - size : prefixX;
+          mediaPreview.draw(this, c, mediaPreviewReceiver, previewX, previewY, textAlpha);
+          if (chat.needMediaPreviewPlayIcon()) {
+            DrawAlgorithms.drawRoundRect(c, mediaPreview.getCornerRadius(), previewX, previewY, previewX + size, previewY + size, Paints.fillingPaint(ColorUtils.alphaColor(textAlpha, Theme.getColor(ColorId.spoilerMediaOverlay))));
+            Drawable play = getSparseDrawable(R.drawable.baseline_play_arrow_36_white, ColorId.white);
+            Drawables.drawCentered(c, play, previewX + size / 2f, previewY + size / 2f, PorterDuffPaint.get(ColorId.white, textAlpha), (float) Screen.dp(11f) / play.getMinimumWidth());
+          }
+          prefixX += size + Screen.dp(2f);
+        }
         IntList prefixIcons = chat.getTextIconIds();
         if (prefixIcons != null) {
-          int x = chat.getTextLeft();
+          int x = prefixX;
           for (int i = 0; i < prefixIcons.size(); i++) {
             Paint paint = PorterDuffPaint.get(chat.getTextIconColorId(), textAlpha);
             int iconId = prefixIcons.get(i);

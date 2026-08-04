@@ -129,6 +129,19 @@ public class Drawables {
     draw(c, d, cx - d.getMinimumWidth() / 2f, cy - d.getMinimumHeight() / 2f, paint);
   }
 
+  public static void drawCentered (Canvas c, Drawable d, float cx, float cy, @Nullable Paint paint, float scale) {
+    if (d == null)
+      return;
+    if (scale == 1f) {
+      drawCentered(c, d, cx, cy, paint);
+      return;
+    }
+    final int saveCount = Views.save(c);
+    c.scale(scale, scale, cx, cy);
+    drawCentered(c, d, cx, cy, paint);
+    Views.restore(c, saveCount);
+  }
+
   public static void draw (Canvas c, Drawable d, float x, float y, @Nullable Paint paint) {
     if (d == null)
       return;

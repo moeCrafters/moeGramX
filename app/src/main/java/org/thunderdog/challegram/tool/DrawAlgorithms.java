@@ -127,18 +127,19 @@ public class DrawAlgorithms {
     float centerY = top + (bottom - top) / 2f;
 
     Bitmap icon = Icons.getBitmap(R.drawable.deproko_baseline_whatshot_16);
-
-    c.drawCircle(centerX, centerY,
-      Math.max(icon.getWidth(), icon.getHeight()) / 2f * 1.65f,
-      Paints.fillingPaint(ColorUtils.alphaColor(alpha, 0x44000000))
-    );
-
-    c.drawBitmap(
-      icon,
-      centerX - icon.getWidth() / 2f,
-      centerY - icon.getHeight() / 2f,
-      PorterDuffPaint.get(ColorId.white, alpha)
-    );
+    float diameter = Math.max(icon.getWidth(), icon.getHeight()) * 1.65f;
+    float minSide = Math.min(right - left, bottom - top);
+    if (minSide >= diameter) {
+      c.drawCircle(centerX, centerY, diameter / 2f, Paints.fillingPaint(ColorUtils.alphaColor(alpha, 0x44000000)));
+      c.drawBitmap(
+        icon,
+        centerX - icon.getWidth() / 2f,
+        centerY - icon.getHeight() / 2f,
+        PorterDuffPaint.get(ColorId.white, alpha)
+      );
+    } else {
+      Drawables.drawCentered(c, Drawables.get(R.drawable.deproko_baseline_whatshot_16), centerX, centerY, PorterDuffPaint.get(ColorId.white, alpha), minSide / diameter);
+    }
   }
   public static void drawReceiver (Canvas c, Receiver preview, Receiver receiver, boolean clearPreview, boolean needPlaceholder, int left, int top, int right, int bottom) {
     drawReceiver(c, preview, receiver, clearPreview, needPlaceholder, left, top, right, bottom, 1f, 1f);

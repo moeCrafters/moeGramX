@@ -148,6 +148,10 @@ public class MediaPreviewSimple extends MediaPreview {
   }
 
   protected MediaPreviewSimple (Tdlib tdlib, int size, int cornerRadius, TdApi.Thumbnail thumbnail, TdApi.Minithumbnail minithumbnail, IconType iconType) {
+    this(tdlib, size, cornerRadius, thumbnail, minithumbnail, iconType, false);
+  }
+
+  protected MediaPreviewSimple (Tdlib tdlib, int size, int cornerRadius, TdApi.Thumbnail thumbnail, TdApi.Minithumbnail minithumbnail, IconType iconType, boolean thumbnailOnly) {
     super(size, cornerRadius);
     this.tdlib = tdlib;
     this.iconType = iconType;
@@ -178,7 +182,11 @@ public class MediaPreviewSimple extends MediaPreview {
           this.targetGif.setOptimizationMode(GifFile.OptimizationMode.STICKER_PREVIEW);
           this.targetGif.setRequestedSize(size);
           this.targetGif.setScaleType(GifFile.CENTER_CROP);
-          this.targetGif.setPlayOnce();
+          if (thumbnailOnly) {
+            this.targetGif.setIsStill(true);
+          } else {
+            this.targetGif.setPlayOnce();
+          }
         }
       }
     }
@@ -201,6 +209,10 @@ public class MediaPreviewSimple extends MediaPreview {
   }
 
   public MediaPreviewSimple (Tdlib tdlib, int size, int cornerRadius, TdApi.Sticker sticker) {
+    this(tdlib, size, cornerRadius, sticker, false);
+  }
+
+  public MediaPreviewSimple (Tdlib tdlib, int size, int cornerRadius, TdApi.Sticker sticker, boolean thumbnailOnly) {
     super(size, cornerRadius);
     this.tdlib = tdlib;
     this.iconType = IconType.NONE;
@@ -211,12 +223,19 @@ public class MediaPreviewSimple extends MediaPreview {
       if (this.previewImage != null) {
         this.previewImage.setSize(size);
         this.previewImage.setScaleType(ImageFile.FIT_CENTER);
+        if (thumbnailOnly) {
+          this.previewImage.setNoBlur();
+        }
       }
       this.previewGif = TD.toGifFile(tdlib, sticker.thumbnail);
       if (this.previewGif != null) {
         this.previewGif.setRequestedSize(size);
         this.previewGif.setScaleType(GifFile.FIT_CENTER);
+        this.previewGif.setIsStill(thumbnailOnly);
       }
+    }
+    if (thumbnailOnly) {
+      return;
     }
     if (Td.isAnimated(sticker.format)) {
       this.targetGif = new GifFile(tdlib, sticker);
@@ -273,6 +292,11 @@ public class MediaPreviewSimple extends MediaPreview {
   }
 
   @Override
+  public boolean isContentBlurred () {
+    return iconType != IconType.NONE;
+  }
+
+  @Override
   public boolean needPlaceholder (ComplexReceiver receiver) {
     Receiver target = getTargetReceiver(receiver);
     if (target.needPlaceholder()) {
@@ -305,6 +329,8 @@ public class MediaPreviewSimple extends MediaPreview {
         }
         if (outline != null && outline.hasPath()) {
           preview.drawPlaceholderContour(c, outline.getPath(), alpha);
+        } else if (alpha != 1f) {
+          preview.drawPlaceholderRounded(c, cornerRadius, ColorUtils.alphaColor(alpha, Theme.placeholderColor()));
         } else {
           preview.drawPlaceholder(c);
         }
@@ -327,8 +353,8 @@ public class MediaPreviewSimple extends MediaPreview {
     }
 
     if (iconType != IconType.NONE) {
-      DrawAlgorithms.drawRoundRect(c, cornerRadius, target.getLeft(), target.getTop(), target.getRight(), target.getBottom(), Paints.fillingPaint(Theme.getColor(ColorId.spoilerMediaOverlay)));
-      DrawAlgorithms.drawParticles(c, cornerRadius, target.getLeft(), target.getTop(), target.getRight(), target.getBottom(), 1f);
+      DrawAlgorithms.drawRoundRect(c, cornerRadius, target.getLeft(), target.getTop(), target.getRight(), target.getBottom(), Paints.fillingPaint(ColorUtils.alphaColor(alpha, Theme.getColor(ColorId.spoilerMediaOverlay))));
+      DrawAlgorithms.drawParticles(c, cornerRadius, target.getLeft(), target.getTop(), target.getRight(), target.getBottom(), alpha);
     }
 
     if (alpha != 1f) {
