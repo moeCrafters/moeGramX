@@ -44,16 +44,20 @@ import org.thunderdog.challegram.telegram.TdlibContactManager;
 import org.thunderdog.challegram.telegram.TdlibManager;
 import org.thunderdog.challegram.telegram.TdlibUi;
 import org.thunderdog.challegram.theme.ColorId;
+import org.thunderdog.challegram.tool.Strings;
 import org.thunderdog.challegram.tool.UI;
 import org.thunderdog.challegram.unsorted.Passcode;
 import org.thunderdog.challegram.unsorted.Settings;
 import org.thunderdog.challegram.v.CustomRecyclerView;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 import me.vkryl.core.StringUtils;
 import me.vkryl.core.collection.LongSet;
+import moe.kirao.mgx.ui.SettingsPasskeysController;
 import tgx.td.Td;
 
 public class SettingsPrivacyController extends RecyclerViewController<SettingsPrivacyController.Args> implements View.OnClickListener, ViewController.SettingsIntDelegate, TdlibCache.UserDataChangeListener, TdlibContactManager.StatusChangeListener, PrivacySettingsListener, SessionListener, ChatListener {
@@ -125,6 +129,9 @@ public class SettingsPrivacyController extends RecyclerViewController<SettingsPr
             v.setEnabled(passwordState != null);
           }
           v.setData(getPasswordState());
+        } else if (itemId == R.id.btn_passkeys) {
+          v.setEnabledAnimated(passkeys != null || passkeysLoadFailed, isUpdate);
+          v.setData(getPasskeysState());
         } else if (itemId == R.id.btn_loginEmail) {
           v.setEnabledAnimated(passwordState != null && !StringUtils.isEmpty(passwordState.loginEmailAddressPattern), isUpdate);
           if (passwordState != null) {
@@ -153,6 +160,10 @@ public class SettingsPrivacyController extends RecyclerViewController<SettingsPr
       if (passwordState != null && !StringUtils.isEmpty(passwordState.loginEmailAddressPattern)) {
         items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
         items.add(new ListItem(ListItem.TYPE_VALUED_SETTING, R.id.btn_loginEmail, R.drawable.baseline_alternate_email_24, R.string.LoginEmail));
+      }
+      if (tdlib.options().canUseLoginPasskey) {
+        items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
+        items.add(new ListItem(ListItem.TYPE_VALUED_SETTING, R.id.btn_passkeys, R.drawable.baseline_vpn_key_24, R.string.Passkeys));
       }
       items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
 
@@ -275,6 +286,9 @@ public class SettingsPrivacyController extends RecyclerViewController<SettingsPr
     tdlib.send(new TdApi.GetAccountTtl(), (accountTtl) -> runOnUiThreadOptional(() ->
       setAccountTTL(accountTtl)
     ), UI::showError);
+    if (tdlib.options().canUseLoginPasskey) {
+      loadPasskeys();
+    }
     tdlib.send(new TdApi.GetConnectedWebsites(), (websites) -> runOnUiThreadOptional(() ->
       setWebsites(websites)
     ), UI::showError);
@@ -358,6 +372,9 @@ public class SettingsPrivacyController extends RecyclerViewController<SettingsPr
   public void onPrepareToShow () {
     super.onPrepareToShow();
     if (lastClickedButton != 0) {
+      if (lastClickedButton == R.id.btn_passkeys) {
+        loadPasskeys();
+      }
       adapter.updateValuedSettingById(lastClickedButton);
       lastClickedButton = 0;
     }
@@ -531,6 +548,17 @@ public class SettingsPrivacyController extends RecyclerViewController<SettingsPr
           controller.setArguments(new PasswordController.Args(PasswordController.MODE_UNLOCK_EDIT, passwordState));
           navigateTo(controller);
         }
+      }
+    } else if (id == R.id.btn_passkeys) {
+      if (passkeys != null) {
+        lastClickedButton = id;
+        SettingsPasskeysController controller = new SettingsPasskeysController(context, tdlib);
+        controller.setArguments(passkeys);
+        navigateTo(controller);
+      } else if (passkeysLoadFailed) {
+        passkeysLoadFailed = false;
+        adapter.updateValuedSettingById(R.id.btn_passkeys);
+        loadPasskeys();
       }
     } else if (id == R.id.btn_loginEmail) {
       if (passwordState != null && !StringUtils.isEmpty(passwordState.loginEmailAddressPattern)) {
@@ -784,6 +812,38 @@ public class SettingsPrivacyController extends RecyclerViewController<SettingsPr
 
   public TdApi.PasswordState getCurrentPasswordState () {
     return passwordState;
+  }
+
+  // Passkeys
+
+  private TdApi.Passkey[] passkeys;
+  private boolean passkeysLoadFailed;
+
+  private void loadPasskeys () {
+    tdlib.send(new TdApi.GetLoginPasskeys(), (loaded) -> runOnUiThreadOptional(() -> {
+      this.passkeys = loaded.passkeys;
+      adapter.updateValuedSettingById(R.id.btn_passkeys);
+    }), error -> runOnUiThreadOptional(() -> {
+      UI.showError(error);
+      if (passkeys == null) {
+        passkeysLoadFailed = true;
+        adapter.updateValuedSettingById(R.id.btn_passkeys);
+      }
+    }));
+  }
+
+  private String getPasskeysState () {
+    if (passkeys == null) {
+      return Lang.getString(passkeysLoadFailed ? R.string.PasskeysRetry : R.string.LoadingInformation);
+    }
+    if (passkeys.length == 0) {
+      return Lang.getString(R.string.Off);
+    }
+    Set<String> apps = new LinkedHashSet<>();
+    for (TdApi.Passkey passkey : passkeys) {
+      apps.add(StringUtils.isEmpty(passkey.name) ? Lang.getString(R.string.PasskeyUnknown) : passkey.name);
+    }
+    return Strings.join(Lang.getConcatSeparator(), apps);
   }
 
   // Account TTL

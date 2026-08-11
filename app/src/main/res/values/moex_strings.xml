@@ -125,4 +125,19 @@
   <string name="KeepAliveServiceInfo">Keep a connection to Telegram while the app is closed, so new messages arrive even when push notifications are delayed or blocked. Android shows an ongoing notification while it\'s on, and battery usage may increase.</string>
   <string name="KeepAliveServiceTurnOn">Turn on background connection</string>
   <string name="NotificationsGuideKeepAlive">This version of moeGramX can\'t get push notifications on this device, so new messages only arrive while the app is open. Turn on **Background connection** to stay connected to Telegram while the app is closed.</string>
+  <string name="Passkeys">Passkeys</string>
+  <string name="PasskeysRetry">Couldn\'t load. Tap to retry</string>
+  <string name="PasskeyInfo">Your passkey is stored securely in your password manager, and lets you log in with your face, fingerprint or screen lock.</string>
+  <string name="PasskeyUnknown">Passkey</string>
+  <string name="PasskeyLimitReached">You\'ve added the maximum number of passkeys. Delete one to add another.</string>
+  <string name="PasskeyCreatedOn">Created %s</string>
+  <string name="PasskeyLastUsedOn">Last used %s</string>
+  <string name="PasskeyDeleteTitle">Delete Passkey</string>
+  <string name="PasskeyDeleteText">Once deleted, this passkey can\'t be used to log in.\n\nDon\'t forget to remove it from your password manager too.</string>
+  <string name="PasskeyAdded">Passkey added</string>
+  <string name="PasskeyExists">Your password manager already has a passkey for this account</string>
+  <string name="PasskeyInvalidResponse">Couldn\'t read the passkey data</string>
+  <string name="login_PasskeyHint">Please enter your phone number or [log in using passkey](%1$s)</string>
+  <string name="PasskeyUnsupportedTitle">No supported password manager</string>
+  <string name="PasskeyUnsupportedInfo">Some password managers, such as Google Password Manager, only trust the official Telegram app. Install one without this restriction, such as [Bitwarden](https://github.com/bitwarden/android), and turn it on in your device\'s password settings.</string>
 </resources>

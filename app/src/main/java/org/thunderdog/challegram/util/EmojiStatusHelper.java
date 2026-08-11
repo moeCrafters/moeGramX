@@ -111,6 +111,22 @@ public class EmojiStatusHelper implements Destroyable {
     invalidateEmojiStatusReceiver(null, null);
   }
 
+  public void updateCustomEmoji (long customEmojiId, TextColorSet textColorSet) {
+    if (customEmojiId == 0) {
+      clear();
+      return;
+    }
+    if (emojiStatusDrawable != null) {
+      if (emojiStatusDrawable.customEmojiId == customEmojiId) {
+        return;
+      }
+      emojiStatusDrawable.performDestroy();
+    }
+    emojiStatusDrawable = new EmojiStatusDrawable(sharedUsageId, tdlib, customEmojiId, true, clickListenerToSet, textColorSet, this::invalidateEmojiStatusReceiver, 0, 15);
+    emojiStatusDrawable.ignoreDraw = ignoreDraw;
+    invalidateEmojiStatusReceiver(emojiStatusDrawable.emojiStatus, null);
+  }
+
   public void updateEmoji (@Nullable TdApi.User user, TextColorSet textColorSet) {
     updateEmoji(tdlib, user, textColorSet);
   }
@@ -258,11 +274,17 @@ public class EmojiStatusHelper implements Destroyable {
     private int lastDrawX, lastDrawY;
     private float lastDrawScale = 1f;
     private final @Nullable TdApi.Sticker sticker;
+    private final long customEmojiId;
     private boolean ignoreDraw;
 
     private EmojiStatusDrawable (@Nullable String sharedUsageId, Tdlib tdlib, @Nullable TdApi.User user, @Nullable View.OnClickListener clickListener, @Nullable TextColorSet textColorSet, Text.TextMediaListener textMediaListener, int defaultStarIconId, int textSize) {
-      this.emojiStatus = makeText(sharedUsageId, tdlib, user, clickListener, textColorSet, textMediaListener, textSize);
-      this.needDrawEmojiStatus = user != null && user.isPremium;
+      this(sharedUsageId, tdlib, user != null ? Td.customEmojiId(user.emojiStatus) : 0, user != null && user.isPremium, clickListener, textColorSet, textMediaListener, defaultStarIconId, textSize);
+    }
+
+    private EmojiStatusDrawable (@Nullable String sharedUsageId, Tdlib tdlib, long customEmojiId, boolean needDrawEmojiStatus, @Nullable View.OnClickListener clickListener, @Nullable TextColorSet textColorSet, Text.TextMediaListener textMediaListener, int defaultStarIconId, int textSize) {
+      this.customEmojiId = customEmojiId;
+      this.emojiStatus = makeText(sharedUsageId, tdlib, customEmojiId, clickListener, textColorSet, textMediaListener, textSize);
+      this.needDrawEmojiStatus = needDrawEmojiStatus;
       this.textSize = textSize;
       this.textColorSet = textColorSet;
       this.textMediaListener = textMediaListener;
@@ -285,6 +307,7 @@ public class EmojiStatusHelper implements Destroyable {
       this.starDrawable = needDrawEmojiStatus && (sticker == null || !TD.isFileLoaded(sticker.sticker)) ? Drawables.get(defaultStarIconId) : null;
       this.needThemedColorFilter = TD.needThemedColorFilter(sticker);
       this.sticker = sticker;
+      this.customEmojiId = 0;
 
       if (sticker != null && TD.isFileLoaded(sticker.sticker)) {
         this.imageReceiver = new ImageReceiver(v, 0);
@@ -488,9 +511,10 @@ public class EmojiStatusHelper implements Destroyable {
 
 
 
-  private static @Nullable Text makeText (@Nullable String sharedUsageId, Tdlib tdlib, @Nullable TdApi.User user, View.OnClickListener clickListener, TextColorSet textColorSet, Text.TextMediaListener textMediaListener, int textSize) {
-    TdApi.FormattedText text = makeEmojiText(user);
-    if (text == null) return null;
+  private static @Nullable Text makeText (@Nullable String sharedUsageId, Tdlib tdlib, long customEmojiId, View.OnClickListener clickListener, TextColorSet textColorSet, Text.TextMediaListener textMediaListener, int textSize) {
+    if (customEmojiId == 0) return null;
+    TdApi.TextEntity emoji = new TdApi.TextEntity(0, 1, new TdApi.TextEntityTypeCustomEmoji(customEmojiId));
+    TdApi.FormattedText text = new TdApi.FormattedText(EMOJI, new TdApi.TextEntity[] {emoji});
 
     Text result = new Text.Builder(tdlib, text, null, Screen.dp(1000), Paints.robotoStyleProvider(textSize), textColorSet, textMediaListener)
       .singleLine()
@@ -506,14 +530,6 @@ public class EmojiStatusHelper implements Destroyable {
     }
 
     return result;
-  }
-
-  private static @Nullable TdApi.FormattedText makeEmojiText (@Nullable TdApi.User user) {
-    if (user == null || user.emojiStatus == null) return null;
-
-    long emojiStatusId = Td.customEmojiId(user.emojiStatus);
-    TdApi.TextEntity emoji = new TdApi.TextEntity(0, 1, new TdApi.TextEntityTypeCustomEmoji(emojiStatusId));
-    return new TdApi.FormattedText(EMOJI, new TdApi.TextEntity[] {emoji});
   }
 
   public static final String EMOJI = "*";
