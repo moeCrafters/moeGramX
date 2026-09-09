@@ -594,50 +594,53 @@ public class MessagesController extends ViewController<MessagesController.Argume
   public void onSettingsChanged (String key, Object newSettings, Object oldSettings) {
     switch (key) {
       case MoexConfig.KEY_DISABLE_CAMERA_BUTTON:
-        if (cameraButton == null) {
-          return;
-        }
-        boolean disableCameraButton = (boolean) newSettings;
-        if (disableCameraButton) {
-          attachButtons.removeView(cameraButton);
-        } else {
-          attachButtons.addView(cameraButton);
-        }
-        break;
       case MoexConfig.KEY_DISABLE_RECORD_BUTTON:
-        if (recordButton == null) {
-          return;
-        }
-        boolean disableRecordButton = (boolean) newSettings;
-        if (disableRecordButton) {
-          attachButtons.removeView(recordButton);
-        } else {
-          attachButtons.addView(recordButton);
-        }
-        break;
       case MoexConfig.KEY_DISABLE_COMMANDS_BUTTON:
-        if (commandButton == null) {
-          return;
-        }
-        boolean disableCommandsButton = (boolean) newSettings;
-        if (disableCommandsButton) {
-          attachButtons.removeView(commandButton);
-        } else {
-          attachButtons.addView(commandButton);
+        if (attachButtons != null && recordButton != null) {
+          attachButtons.removeAllViews();
+          addAttachButtons();
+          refreshWriteBarLayout();
         }
         break;
       case MoexConfig.KEY_DISABLE_SEND_AS_BUTTON:
-        if (messageSenderButton == null) {
-          return;
-        }
-        boolean disableSendAsButton = (boolean) newSettings;
-        if (disableSendAsButton) {
-          contentView.removeView(messageSenderButton);
-        } else {
-          contentView.addView(messageSenderButton);
+        if (messageSenderButton != null && previewMode == PREVIEW_MODE_NONE) {
+          if ((boolean) newSettings) {
+            contentView.removeView(messageSenderButton);
+          } else if (messageSenderButton.getParent() == null) {
+            contentView.addView(messageSenderButton, contentView.indexOfChild(sendButton) + 1);
+          }
+          updateSelectMessageSenderInterface(false);
+          refreshWriteBarLayout();
         }
         break;
     }
+  }
+
+  private void addAttachButtons () {
+    if (!MoexConfig.disableCommandsButton) {
+      attachButtons.addView(commandButton);
+    }
+    if (silentButton != null) {
+      attachButtons.addView(silentButton);
+    }
+    if (scheduleButton != null) {
+      attachButtons.addView(scheduleButton);
+    }
+    if (!MoexConfig.disableCameraButton && cameraButton != null) {
+      attachButtons.addView(cameraButton);
+    }
+    attachButtons.addView(mediaButton);
+    if (!MoexConfig.disableRecordButton) {
+      attachButtons.addView(recordButton);
+    }
+    attachButtons.updatePivot();
+  }
+
+  private void refreshWriteBarLayout () {
+    attachButtons.updatePivot();
+    inputView.checkPlaceholderWidth();
+    messageSenderButton.checkPosition();
+    contentView.requestLayout();
   }
 
   @Override
@@ -1282,23 +1285,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     addThemeInvalidateListener(recordButton);
     recordButton.setLayoutParams(lp);
 
-    if (!MoexConfig.disableCommandsButton) {
-      attachButtons.addView(commandButton);
-    }
-    if (silentButton != null) {
-      attachButtons.addView(silentButton);
-    }
-    if (scheduleButton != null) {
-      attachButtons.addView(scheduleButton);
-    }
-    if (!MoexConfig.disableCameraButton && cameraButton != null) {
-      attachButtons.addView(cameraButton);
-    }
-    attachButtons.addView(mediaButton);
-    if (!MoexConfig.disableRecordButton) {
-      attachButtons.addView(recordButton);
-    }
-    attachButtons.updatePivot();
+    addAttachButtons();
 
     params = new RelativeLayout.LayoutParams(Screen.dp(55f), Screen.dp(49f));
     params.addRule(RelativeLayout.ALIGN_PARENT_TOP);
@@ -8159,7 +8146,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
   // Silent mode
 
   public int getHorizontalInputPadding () {
-    return attachButtons.getVisibleChildrenWidth() + (canSelectSender() ? Screen.dp(47) : 0);
+    return attachButtons.getVisibleChildrenWidth() + (!MoexConfig.disableSendAsButton && canSelectSender() ? Screen.dp(47) : 0);
   }
 
   private void updateSilentButton (boolean visible) {

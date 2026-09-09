@@ -238,18 +238,18 @@ public class MoexConfig {
   }
 
   public void toggleDisableCameraButton () {
-    notifyClientListeners(KEY_DISABLE_CAMERA_BUTTON, !disableCameraButton, disableCameraButton);
     putBoolean(KEY_DISABLE_CAMERA_BUTTON, disableCameraButton ^= true);
+    notifyClientListeners(KEY_DISABLE_CAMERA_BUTTON, disableCameraButton, !disableCameraButton);
   }
 
   public void toggleDisableRecordButton () {
-    notifyClientListeners(KEY_DISABLE_RECORD_BUTTON, !disableRecordButton, disableRecordButton);
     putBoolean(KEY_DISABLE_RECORD_BUTTON, disableRecordButton ^= true);
+    notifyClientListeners(KEY_DISABLE_RECORD_BUTTON, disableRecordButton, !disableRecordButton);
   }
 
   public void toggleDisableCommandsButton () {
-    notifyClientListeners(KEY_DISABLE_COMMANDS_BUTTON, !disableCommandsButton, disableCommandsButton);
     putBoolean(KEY_DISABLE_COMMANDS_BUTTON, disableCommandsButton ^= true);
+    notifyClientListeners(KEY_DISABLE_COMMANDS_BUTTON, disableCommandsButton, !disableCommandsButton);
   }
 
   public void toggleDisableStickerTimestamp () {
@@ -266,8 +266,8 @@ public class MoexConfig {
   }
 
   public void toggleDisableSendAsButton () {
-    notifyClientListeners(KEY_DISABLE_SEND_AS_BUTTON, !disableSendAsButton, disableSendAsButton);
     putBoolean(KEY_DISABLE_SEND_AS_BUTTON, disableSendAsButton ^= true);
+    notifyClientListeners(KEY_DISABLE_SEND_AS_BUTTON, disableSendAsButton, !disableSendAsButton);
   }
 
   public void toggleRoundedStickers () {
