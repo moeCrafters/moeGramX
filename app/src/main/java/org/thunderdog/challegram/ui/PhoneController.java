@@ -128,20 +128,27 @@ public class PhoneController extends EditBaseController<Void> implements Setting
 
   @Override
   protected int getMenuId () {
-    return mode == MODE_LOGIN && !isAccountAdd ? R.id.menu_login : 0;
+    return mode == MODE_LOGIN ? R.id.menu_login : 0;
   }
 
   @Override
   public void fillMenuItems (int id, HeaderView header, LinearLayout menu) {
     if (id == R.id.menu_login) {
-      header.addButton(menu, R.id.btn_proxy, R.drawable.baseline_security_24, ColorId.headerIcon, this, Screen.dp(48f));
-      header.addButton(menu, R.id.btn_languageSettings, R.drawable.baseline_language_24, ColorId.headerIcon, this, Screen.dp(48f));
+      header.addButton(menu, R.id.btn_botTokenLogin, R.drawable.deproko_baseline_bots_24, ColorId.headerIcon, this, Screen.dp(48f)).setContentDescription(Lang.getString(R.string.BotTokenLogin));
+      if (!isAccountAdd) {
+        header.addButton(menu, R.id.btn_proxy, R.drawable.baseline_security_24, ColorId.headerIcon, this, Screen.dp(48f));
+        header.addButton(menu, R.id.btn_languageSettings, R.drawable.baseline_language_24, ColorId.headerIcon, this, Screen.dp(48f));
+      }
     }
   }
 
   @Override
   public void onMenuItemPressed (int id, View view) {
-    if (id == R.id.btn_proxy) {
+    if (id == R.id.btn_botTokenLogin) {
+      PasswordController c = new PasswordController(context, tdlib);
+      c.setArguments(new PasswordController.Args(PasswordController.MODE_BOT_LOGIN, (TdApi.PasswordState) null));
+      navigateTo(c);
+    } else if (id == R.id.btn_proxy) {
       tdlib.ui().openProxySettings(this, true);
     } else if (id == R.id.btn_languageSettings) {
       navigateTo(new SettingsLanguageController(context, tdlib));

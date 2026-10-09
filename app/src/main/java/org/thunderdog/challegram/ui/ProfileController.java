@@ -410,6 +410,9 @@ public class ProfileController extends ViewController<ProfileController.Args> im
 
   @Override
   protected int getMenuId () {
+    if (tdlib.isBotAccount()) {
+      return 0;
+    }
     switch (mode) {
       case Mode.SECRET:
         return R.id.menu_profile_secret;
@@ -2551,7 +2554,7 @@ public class ProfileController extends ViewController<ProfileController.Args> im
   }
 
   private boolean needPhoneCell () {
-    return user.isContact || user.isMutualContact || TD.hasPhoneNumber(user);
+    return !tdlib.isBotAccount() && (user.isContact || user.isMutualContact || TD.hasPhoneNumber(user));
   }
 
   private void buildUserCells () {
@@ -2637,16 +2640,16 @@ public class ProfileController extends ViewController<ProfileController.Args> im
     }
 
     this.baseHeaderItemCount = addedCount;
-    boolean isMe = tdlib.isSelfUserId(user.id);
+    boolean needNotifications = !tdlib.isSelfUserId(user.id) && !tdlib.isBotAccount();
 
     if (addedCount != 0) {
       items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
-      if (!isMe) {
+      if (needNotifications) {
         items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
       }
     }
 
-    if (!isMe) {
+    if (needNotifications) {
       items.add(newNotificationItem());
       items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
     }
@@ -2750,7 +2753,7 @@ public class ProfileController extends ViewController<ProfileController.Args> im
   }
 
   private void checkGroupsInCommon () {
-    if (isEditing()) {
+    if (isEditing() || tdlib.isBotAccount()) {
       return;
     }
     final boolean needGroups = userFull != null && userFull.groupInCommonCount > 0;
@@ -2810,10 +2813,13 @@ public class ProfileController extends ViewController<ProfileController.Args> im
   private void addTopItem (ListItem item, int index) {
     index = Math.min(baseHeaderItemCount, index);
     if (baseHeaderItemCount == 0) {
+      boolean needShadowTop = baseAdapter.indexOfViewById(R.id.btn_notifications) != -1;
       baseAdapter.getItems().add(1, item);
       baseAdapter.getItems().add(2, new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
-      baseAdapter.getItems().add(3, new ListItem(ListItem.TYPE_SHADOW_TOP));
-      baseAdapter.notifyItemRangeInserted(1, 3);
+      if (needShadowTop) {
+        baseAdapter.getItems().add(3, new ListItem(ListItem.TYPE_SHADOW_TOP));
+      }
+      baseAdapter.notifyItemRangeInserted(1, needShadowTop ? 3 : 2);
     } else if (index == 0) {
       baseAdapter.getItems().add(1, item);
       baseAdapter.getItems().add(2, new ListItem(item.getViewType() == ListItem.TYPE_RADIO_SETTING ? ListItem.TYPE_SEPARATOR_FULL : ListItem.TYPE_SEPARATOR));
@@ -2836,8 +2842,12 @@ public class ProfileController extends ViewController<ProfileController.Args> im
     ListItem removedItem = baseAdapter.getItems().remove(index); // item itself
     if (baseHeaderItemCount == 0) {
       baseAdapter.getItems().remove(index); // shadow bottom
-      baseAdapter.getItems().remove(index); // shadow top
-      baseAdapter.notifyItemRangeRemoved(index, 3);
+      if (baseAdapter.indexOfViewById(R.id.btn_notifications) != -1) {
+        baseAdapter.getItems().remove(index); // shadow top
+        baseAdapter.notifyItemRangeRemoved(index, 3);
+      } else {
+        baseAdapter.notifyItemRangeRemoved(index, 2);
+      }
     } else if (index == 1) {
       baseAdapter.getItems().remove(index); // bottom separator
       baseAdapter.notifyItemRangeRemoved(index, 2);
@@ -3355,11 +3365,13 @@ public class ProfileController extends ViewController<ProfileController.Args> im
     }
     baseHeaderItemCount = addedCount;
 
-    if (addedCount > 0) {
-      items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
+    if (!tdlib.isBotAccount()) {
+      if (addedCount > 0) {
+        items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
+      }
+      items.add(newNotificationItem());
+      items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
     }
-    items.add(newNotificationItem());
-    items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
 
     addMediaItems(items);
 
@@ -3448,11 +3460,13 @@ public class ProfileController extends ViewController<ProfileController.Args> im
     }
     baseHeaderItemCount = addedCount;
 
-    if (addedCount > 0) {
-      items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
+    if (!tdlib.isBotAccount()) {
+      if (addedCount > 0) {
+        items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
+      }
+      items.add(newNotificationItem());
+      items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
     }
-    items.add(newNotificationItem());
-    items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
 
     addMediaItems(items);
 
@@ -6082,6 +6096,10 @@ public class ProfileController extends ViewController<ProfileController.Args> im
           break;
         }
         default: {
+          if (tdlib.isBotAccount()) {
+            controllers.add(new SharedRestrictionController(context, tdlib).setRestrictionReason(Lang.getString(R.string.BotSharedMediaUnavailable)));
+            break;
+          }
           String restrictionText = Lang.getRestrictionText(tdlib.chatRestriction(chat));
 
           if (mode == Mode.GROUP) {
@@ -6241,6 +6259,9 @@ public class ProfileController extends ViewController<ProfileController.Args> im
   }
 
   private void getMessageCount (TdApi.SearchMessagesFilter filter, boolean returnLocal) {
+    if (tdlib.isBotAccount()) {
+      return;
+    }
     tdlib.send(new TdApi.GetChatMessageCount(getChatId(), getTopicId(), filter, returnLocal), (messageCount, error) -> {
       int count;
       if (error != null) {

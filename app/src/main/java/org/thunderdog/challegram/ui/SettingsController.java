@@ -143,8 +143,10 @@ public class SettingsController extends ViewController<Void> implements
   public void onFocus () {
     super.onFocus();
     contentView.setFactorLocked(false);
-    stickerSetsPreloader.preloadStickers();
-    emojiPacksPreloader.preloadStickers();
+    if (!tdlib.isBotAccount()) {
+      stickerSetsPreloader.preloadStickers();
+      emojiPacksPreloader.preloadStickers();
+    }
     if (!oneShot) {
       oneShot = true;
       tdlib.listeners().subscribeToStickerUpdates(this);
@@ -188,7 +190,7 @@ public class SettingsController extends ViewController<Void> implements
 
   @Override
   protected int getFloatingButtonId () {
-    return R.drawable.baseline_edit_24;
+    return tdlib.isBotAccount() ? 0 : R.drawable.baseline_edit_24;
   }
 
   @Override
@@ -272,6 +274,9 @@ public class SettingsController extends ViewController<Void> implements
   }
 
   private void changeProfilePhoto () {
+    if (tdlib.isBotAccount()) {
+      return;
+    }
     avatarPickerManager.showMenuForProfile(headerCell, false);
   }
 
@@ -674,6 +679,7 @@ public class SettingsController extends ViewController<Void> implements
     };
     this.adapter.setOnLongClickListener(this);
 
+    final boolean isBot = tdlib.isBotAccount();
     List<ListItem> items = adapter.getItems();
     ArrayUtils.ensureCapacity(items, 27);
 
@@ -683,8 +689,10 @@ public class SettingsController extends ViewController<Void> implements
       items.add(new ListItem(ListItem.TYPE_SEPARATOR));
     }
     items.add(new ListItem(ListItem.TYPE_INFO_SETTING, R.id.btn_username, R.drawable.baseline_alternate_email_24, R.string.Username).setContentStrings(R.string.LoadingUsername, R.string.SetUpUsername));
-    items.add(new ListItem(ListItem.TYPE_SEPARATOR));
-    items.add(new ListItem(ListItem.TYPE_INFO_SETTING, R.id.btn_phone, R.drawable.baseline_phone_24, R.string.Phone));
+    if (!isBot) {
+      items.add(new ListItem(ListItem.TYPE_SEPARATOR));
+      items.add(new ListItem(ListItem.TYPE_INFO_SETTING, R.id.btn_phone, R.drawable.baseline_phone_24, R.string.Phone));
+    }
     if (userFull != null && userFull.birthdate != null) {
       items.add(new ListItem(ListItem.TYPE_SEPARATOR));
       items.add(newBirthdateItem());
@@ -693,8 +701,10 @@ public class SettingsController extends ViewController<Void> implements
       items.add(new ListItem(ListItem.TYPE_SEPARATOR));
       items.add(newProfileAudioItem());
     }
-    items.add(new ListItem(ListItem.TYPE_SEPARATOR));
-    items.add(new ListItem(ListItem.TYPE_INFO_MULTILINE, R.id.btn_bio, R.drawable.baseline_info_24, R.string.UserBio).setContentStrings(R.string.LoadingInformation, R.string.BioNone));
+    if (!isBot) {
+      items.add(new ListItem(ListItem.TYPE_SEPARATOR));
+      items.add(new ListItem(ListItem.TYPE_INFO_MULTILINE, R.id.btn_bio, R.drawable.baseline_info_24, R.string.UserBio).setContentStrings(R.string.LoadingInformation, R.string.BioNone));
+    }
     items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
 
     TdApi.SuggestedAction[] actions = tdlib.getSuggestedActions();
@@ -712,24 +722,28 @@ public class SettingsController extends ViewController<Void> implements
     }
 
     items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
-    items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_devices, R.drawable.baseline_devices_other_24, R.string.Devices));
-    items.add(new ListItem(ListItem.TYPE_SEPARATOR));
+    if (!isBot) {
+      items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_devices, R.drawable.baseline_devices_other_24, R.string.Devices));
+      items.add(new ListItem(ListItem.TYPE_SEPARATOR));
+    }
 
     checkErrors(false);
 
     items.add(new ListItem(ListItem.TYPE_INFO_SETTING, R.id.btn_moexSettings, R.drawable.templarian_baseline_flask_24, R.string.MoexCuteSettings));
     items.add(new ListItem(ListItem.TYPE_SEPARATOR));
-    items.add(new ListItem(
-      notificationErrorDescriptionRes != 0 ?
-        ListItem.TYPE_VALUED_SETTING_COMPACT :
-        ListItem.TYPE_SETTING,
-      R.id.btn_notificationSettings,
-      hasNotificationError ?
-        R.drawable.baseline_notification_important_24 :
-        R.drawable.baseline_notifications_24,
-      R.string.Notifications
-    ));
-    items.add(new ListItem(ListItem.TYPE_SEPARATOR));
+    if (!isBot) {
+      items.add(new ListItem(
+        notificationErrorDescriptionRes != 0 ?
+          ListItem.TYPE_VALUED_SETTING_COMPACT :
+          ListItem.TYPE_SETTING,
+        R.id.btn_notificationSettings,
+        hasNotificationError ?
+          R.drawable.baseline_notification_important_24 :
+          R.drawable.baseline_notifications_24,
+        R.string.Notifications
+      ));
+      items.add(new ListItem(ListItem.TYPE_SEPARATOR));
+    }
     if (BuildConfig.CALLS_AVAILABLE) {
       items.add(new ListItem(
         callErrorDescriptionRes != 0 ?
@@ -745,15 +759,17 @@ public class SettingsController extends ViewController<Void> implements
     }
     items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_chatSettings, R.drawable.baseline_data_usage_24, R.string.DataSettings));
     items.add(new ListItem(ListItem.TYPE_SEPARATOR));
-    items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_privacySettings, R.drawable.baseline_lock_24, R.string.PrivacySettings));
-    items.add(new ListItem(ListItem.TYPE_SEPARATOR));
-    items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_stickerSettingsAndEmoji, R.drawable.deproko_baseline_stickers_filled_24, R.string.StickersAndEmoji));
-    items.add(new ListItem(ListItem.TYPE_SEPARATOR));
+    if (!isBot) {
+      items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_privacySettings, R.drawable.baseline_lock_24, R.string.PrivacySettings));
+      items.add(new ListItem(ListItem.TYPE_SEPARATOR));
+      items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_stickerSettingsAndEmoji, R.drawable.deproko_baseline_stickers_filled_24, R.string.StickersAndEmoji));
+      items.add(new ListItem(ListItem.TYPE_SEPARATOR));
+    }
     items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_themeSettings, R.drawable.baseline_palette_24, R.string.ThemeSettings));
     items.add(new ListItem(ListItem.TYPE_SEPARATOR));
     items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_tweakSettings, R.drawable.baseline_extension_24, R.string.TweakSettings));
     items.add(new ListItem(ListItem.TYPE_SEPARATOR));
-    if (Settings.instance().chatFoldersEnabled()) {
+    if (!isBot && Settings.instance().chatFoldersEnabled()) {
       items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_chatFolders, R.drawable.baseline_folder_copy_24, R.string.ChatFolders));
       items.add(new ListItem(ListItem.TYPE_SEPARATOR));
     }
@@ -863,7 +879,7 @@ public class SettingsController extends ViewController<Void> implements
   private Tdlib.SessionsInfo sessions;
 
   private void loadActiveSessions () {
-    if (loadingActiveSessions)
+    if (tdlib.isBotAccount() || loadingActiveSessions)
       return;
     loadingActiveSessions = true;
     tdlib.getSessions(false, sessionsInfo ->
@@ -879,7 +895,7 @@ public class SettingsController extends ViewController<Void> implements
 
   @Override
   public boolean needAsynchronousAnimation () {
-    return sessions == null;
+    return !tdlib.isBotAccount() && sessions == null;
   }
 
   @Override
@@ -1034,6 +1050,9 @@ public class SettingsController extends ViewController<Void> implements
     if (hadBirthdate != hasBirthdate) {
       if (hasBirthdate) {
         position = adapter.indexOfViewById(R.id.btn_phone);
+        if (position == -1) {
+          position = adapter.indexOfViewById(R.id.btn_username);
+        }
         adapter.addItems(position + 1,
           new ListItem(ListItem.TYPE_SEPARATOR),
           newBirthdateItem()
@@ -1055,6 +1074,9 @@ public class SettingsController extends ViewController<Void> implements
         int insertAfter = adapter.indexOfViewById(R.id.btn_birthdate);
         if (insertAfter == -1) {
           insertAfter = adapter.indexOfViewById(R.id.btn_phone);
+        }
+        if (insertAfter == -1) {
+          insertAfter = adapter.indexOfViewById(R.id.btn_username);
         }
         adapter.addItems(insertAfter + 1,
           new ListItem(ListItem.TYPE_SEPARATOR),
@@ -1530,8 +1552,8 @@ public class SettingsController extends ViewController<Void> implements
         newSuggestionItem(suggestedAction)
       );
     } else {
-      index = adapter.indexOfViewById(R.id.btn_bio);
-      adapter.addItems(index + 2,
+      index = adapter.indexOfViewByType(ListItem.TYPE_SHADOW_BOTTOM);
+      adapter.addItems(index + 1,
         new ListItem(ListItem.TYPE_SHADOW_TOP),
         newSuggestionItem(suggestedAction),
         new ListItem(ListItem.TYPE_SHADOW_BOTTOM)

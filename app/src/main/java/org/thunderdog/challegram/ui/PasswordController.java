@@ -54,6 +54,8 @@ import org.thunderdog.challegram.navigation.ViewController;
 import org.thunderdog.challegram.support.ViewSupport;
 import org.thunderdog.challegram.telegram.AuthorizationListener;
 import org.thunderdog.challegram.telegram.Tdlib;
+import org.thunderdog.challegram.telegram.TdlibAccount;
+import org.thunderdog.challegram.telegram.TdlibManager;
 import org.thunderdog.challegram.theme.ColorId;
 import org.thunderdog.challegram.theme.Theme;
 import org.thunderdog.challegram.tool.Fonts;
@@ -97,6 +99,7 @@ public class PasswordController extends ViewController<PasswordController.Args> 
   public static final int MODE_EMAIL_LOGIN = 13;
   public static final int MODE_CUSTOM_CONFIRM = 14;
   public static final int MODE_LOGIN_EMAIL_CHANGE = 15;
+  public static final int MODE_BOT_LOGIN = 16;
 
   private final Handler handler = new Handler(this);
 
@@ -201,6 +204,7 @@ public class PasswordController extends ViewController<PasswordController.Args> 
   @Override
   public boolean isUnauthorized () {
     switch (mode) {
+      case MODE_BOT_LOGIN:
       case MODE_LOGIN_EMAIL_RECOVERY:
       case MODE_LOGIN:
       case MODE_CODE:
@@ -234,6 +238,8 @@ public class PasswordController extends ViewController<PasswordController.Args> 
   @Override
   public CharSequence getName () {
     switch (mode) {
+      case MODE_BOT_LOGIN:
+        return Lang.getString(R.string.BotTokenLogin);
       case MODE_EDIT: {
         return Lang.getString(R.string.ChangePassword);
       }
@@ -368,6 +374,10 @@ public class PasswordController extends ViewController<PasswordController.Args> 
         }
         break;
       }
+      case MODE_BOT_LOGIN: {
+        editText.getEditText().setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        break;
+      }
       default: {
         // editText.getEditText().setInputType(InputType.TYPE_PASSWORD);
         // editText.getEditText().setIsPassword();
@@ -399,8 +409,16 @@ public class PasswordController extends ViewController<PasswordController.Args> 
     editText.setEmptyListener(this);
     editText.setTextListener(this);
     updateAuthInputType();
+    if (mode == MODE_BOT_LOGIN) {
+      editText.getEditText().setSaveEnabled(false);
+      editText.getEditText().setUseIncognitoKeyboard(editText.getEditText().getImeOptions());
+    }
 
     switch (mode) {
+      case MODE_BOT_LOGIN: {
+        editText.setHint(R.string.BotToken);
+        break;
+      }
       case MODE_EMAIL_RECOVERY:
       case MODE_LOGIN_EMAIL_RECOVERY: {
         editText.setHint(R.string.EnterCode);
@@ -504,6 +522,11 @@ public class PasswordController extends ViewController<PasswordController.Args> 
     resetWaitView.setVisibility(View.GONE);
 
     switch (mode) {
+      case MODE_BOT_LOGIN: {
+        hint = Lang.getString(R.string.BotTokenLoginHint);
+        forgotView.setVisibility(View.GONE);
+        break;
+      }
       case MODE_TRANSFER_OWNERSHIP_CONFIRM:
       case MODE_CUSTOM_CONFIRM:
       case MODE_CONFIRM:
@@ -1796,6 +1819,20 @@ public class PasswordController extends ViewController<PasswordController.Args> 
   private void proceed () {
     String input = editText.getText().toString();
     switch (mode) {
+      case MODE_BOT_LOGIN: {
+        String token = input.trim();
+        if (!token.isEmpty()) {
+          int separatorIndex = token.indexOf(':');
+          long botUserId = separatorIndex > 0 ? StringUtils.parseLong(token.substring(0, separatorIndex)) : 0;
+          int existingAccountId = botUserId != 0 ? tdlib.context().hasAccountWithUserId(botUserId, tdlib.account().isDebug()) : TdlibAccount.NO_ID;
+          if (existingAccountId != TdlibAccount.NO_ID) {
+            tdlib.context().changePreferredAccountId(existingAccountId, TdlibManager.SWITCH_REASON_EXISTING_NUMBER);
+          } else {
+            login(new TdApi.CheckAuthenticationBotToken(token));
+          }
+        }
+        break;
+      }
       case MODE_CONFIRM:
       case MODE_TRANSFER_OWNERSHIP_CONFIRM:
       case MODE_CUSTOM_CONFIRM:

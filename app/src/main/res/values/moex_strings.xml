@@ -114,4 +114,9 @@
   <string name="moex_birthdaysTodayTitle">%1$d birthdays today</string>
   <string name="ProfileChannel">Profile Channel</string>
   <string name="HeaderAvatar">Show account avatar instead of menu button</string>
+  <string name="BotTokenLogin">Log in with bot token</string>
+  <string name="BotToken">Bot token</string>
+  <string name="BotTokenLoginHint">Enter the token you got from @BotFather.</string>
+  <string name="BotNoChats">No chat list for bots\n\nTelegram doesn\'t let bots keep message history. Search by username to open a chat; new messages stay until the app restarts.</string>
+  <string name="BotSharedMediaUnavailable">Shared media browsing is not available for bot accounts.</string>
 </resources>

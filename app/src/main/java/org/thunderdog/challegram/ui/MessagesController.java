@@ -3577,6 +3577,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
   @Override
   protected int getMenuId () {
+    if (tdlib.isBotAccount() && !inPreviewMode()) {
+      return 0;
+    }
     if (areScheduled)
       return 0;
     switch (previewMode) {
@@ -4222,7 +4225,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
   }
 
   public boolean canSaveDraft () {
-    return canWriteMessagesOrWaitingForReply() && getChatId() != 0 && !inPreviewMode() && !isInForceTouchMode();
+    return !tdlib.isBotAccount() && canWriteMessagesOrWaitingForReply() && getChatId() != 0 && !inPreviewMode() && !isInForceTouchMode();
   }
 
   private void saveDraft () {
@@ -11448,7 +11451,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
   @UiThread
   private void checkCanSendMessagesToUser (boolean allowRemote) {
-    if (chat != null && TD.isPrivateChat(chat.type) && !inPreviewMode && !isInForceTouchMode()) {
+    if (!tdlib.isBotAccount() && chat != null && TD.isPrivateChat(chat.type) && !inPreviewMode && !isInForceTouchMode()) {
       TdApi.User user = tdlib.chatUser(chat);
       if (user != null && user.restrictsNewChats) {
         long userId = user.id;

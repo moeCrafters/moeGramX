@@ -444,6 +444,11 @@ public class TdlibAccount implements Comparable<TdlibAccount>, TdlibProvider {
 
   // Convenience
 
+  public boolean isBot () {
+    DisplayInformation info = getDisplayInformation();
+    return info != null && info.isBot();
+  }
+
   public boolean isUnauthorized () {
     return BitwiseUtils.hasFlag(flags, FLAG_UNAUTHORIZED);
   }

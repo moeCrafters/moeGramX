@@ -672,6 +672,11 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
   }
 
   synchronized void checkDeviceTokenImpl (@Nullable Runnable onDone) {
+    if (isBotAccount()) {
+      context.setDeviceRegistered(accountId, true);
+      U.run(onDone);
+      return;
+    }
     final TdApi.DeviceToken deviceToken = context.getToken();
     if (deviceToken == null || authorizationStatus() != Status.READY)
       return;
@@ -1421,6 +1426,9 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
   }
 
   public boolean checkChangeLogs (boolean alreadySent, boolean test) {
+    if (isBotAccount()) {
+      return alreadySent;
+    }
     final int status = authorizationStatus();
     if (status != Status.READY && status != Status.UNAUTHORIZED) {
       return false;
@@ -2576,6 +2584,11 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
   public @Nullable TdApi.User myUser () {
     // TODO move myUser management to TdlibContext
     return cache().myUser();
+  }
+
+  public boolean isBotAccount () {
+    TdApi.User user = myUser();
+    return user != null ? TD.isBot(user) : account().isBot();
   }
 
   public boolean hasPremium () {
@@ -10616,7 +10629,13 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
       case TdApi.UpdateSpeechRecognitionInFile.CONSTRUCTOR:
         break;
 
-      // for bots only.
+      // Should listen since there's can be bot account
+      case TdApi.UpdateChatMember.CONSTRUCTOR: {
+        TdApi.UpdateChatMember memberUpdate = (TdApi.UpdateChatMember) update;
+        cache().onChatMemberStatusChanged(memberUpdate.chatId, memberUpdate.newChatMember);
+        break;
+      }
+
       case TdApi.UpdateManagedBot.CONSTRUCTOR:
       case TdApi.UpdateNewChatJoinRequest.CONSTRUCTOR:
       case TdApi.UpdateNewCustomEvent.CONSTRUCTOR:
@@ -10629,7 +10648,6 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
       case TdApi.UpdateNewShippingQuery.CONSTRUCTOR:
       case TdApi.UpdatePoll.CONSTRUCTOR:
       case TdApi.UpdatePollAnswer.CONSTRUCTOR:
-      case TdApi.UpdateChatMember.CONSTRUCTOR:
       case TdApi.UpdateChatBoost.CONSTRUCTOR:
       case TdApi.UpdateMessageReaction.CONSTRUCTOR:
       case TdApi.UpdateMessageReactions.CONSTRUCTOR:

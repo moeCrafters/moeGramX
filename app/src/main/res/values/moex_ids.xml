@@ -84,4 +84,5 @@
   <item name="btn_toggleEdgeAnimSide" type="id" />
   <item name="btn_profileChannel" type="id" />
   <item name="btn_headerAvatar" type="id" />
+  <item name="btn_botTokenLogin" type="id" />
 </resources>

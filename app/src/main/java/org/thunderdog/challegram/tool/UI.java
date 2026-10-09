@@ -107,7 +107,7 @@ public class UI {
   public static int TEST_MODE = TEST_MODE_NONE;
 
   public static boolean inTestMode () {
-    return TEST_MODE != TEST_MODE_NONE;
+    return TEST_MODE == TEST_MODE_USER;
   }
 
   public static boolean inUiThread () {

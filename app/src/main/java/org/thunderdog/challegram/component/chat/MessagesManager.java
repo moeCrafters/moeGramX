@@ -774,7 +774,7 @@ public class MessagesManager implements Client.ResultHandler, MessagesSearchMana
       tdlib.openChat(chat.id, context);
       // readOneShot = true;
     }
-    if (chat.id != 0 && messageThread == null && !areScheduled && needPinnedMessages) {
+    if (!tdlib.isBotAccount() && chat.id != 0 && messageThread == null && !areScheduled && needPinnedMessages) {
       initPinned(chat.id, 10, 50);
     } else {
       this.pinnedMessages = null;

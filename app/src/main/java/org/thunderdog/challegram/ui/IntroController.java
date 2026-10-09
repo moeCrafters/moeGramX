@@ -1195,6 +1195,10 @@ public class IntroController extends ViewController<Void> implements GLSurfaceVi
     icons.append(R.drawable.baseline_security_24);
     strings.append(getString(Settings.instance().hasProxyConfiguration() ? R.string.ProxySettings : R.string.ProxyAdd));
 
+    ids.append(R.id.btn_botTokenLogin);
+    icons.append(R.drawable.deproko_baseline_bots_24);
+    strings.append(getString(R.string.BotTokenLogin));
+
     ids.append(R.id.btn_log_files);
     icons.append(R.drawable.baseline_bug_report_24);
     strings.append("Log Settings");
@@ -1214,6 +1218,10 @@ public class IntroController extends ViewController<Void> implements GLSurfaceVi
         if (Config.ALLOW_DEBUG_DC) {
           proceedInDebugMode(!getTdlib().account().isDebug());
         }
+      } else if (id == R.id.btn_botTokenLogin) {
+        PasswordController c = new PasswordController(context, getTdlib());
+        c.setArguments(new PasswordController.Args(PasswordController.MODE_BOT_LOGIN, (TdApi.PasswordState) null));
+        navigateTo(c);
       } else if (id == R.id.btn_log_files) {
         navigateTo(new SettingsBugController(context, getTdlib()));
       } else if (id == R.id.btn_proxy) {
@@ -1271,7 +1279,11 @@ public class IntroController extends ViewController<Void> implements GLSurfaceVi
     if (INFINITE_MODE) {
       startSchedule();
     }
-    if (UI.inTestMode()) {
+    if (UI.isTestLab()) {
+      PasswordController c = new PasswordController(context, getTdlib());
+      c.setArguments(new PasswordController.Args(PasswordController.MODE_BOT_LOGIN, (TdApi.PasswordState) null));
+      setControllerAnimated(c, true, false);
+    } else if (UI.inTestMode()) {
       proceedInDebugMode(true);
     } else if (loginRequest != null && loginRequest.needRetryOnFocus) {
       performRequest(loginRequest);

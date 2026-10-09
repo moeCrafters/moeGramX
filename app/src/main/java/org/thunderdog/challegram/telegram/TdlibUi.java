@@ -1244,7 +1244,7 @@ public class TdlibUi extends Handler {
 
       boolean canEdit;
 
-      if (tdlib.isSelfUserId(user.id)) {
+      if (tdlib.isSelfUserId(user.id) && !tdlib.isBotAccount()) {
         if (!Td.hasUsername(user)) {
           context.navigationController().navigateTo(new EditUsernameController(context.context(), context.tdlib()));
           return true;
