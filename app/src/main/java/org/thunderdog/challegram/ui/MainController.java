@@ -2397,8 +2397,12 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
         int width = rotation == 90 || rotation == 270 ? opts.outHeight / inSampleSize : opts.outWidth / inSampleSize;
         int height = rotation == 90 || rotation == 270 ? opts.outWidth / inSampleSize : opts.outHeight / inSampleSize;
 
-        TdApi.InputFileGenerated inputFile = PhotoGenerationInfo.newFile(filePath, rotation);
-        out.add(new TdApi.InputMessagePhoto(new TdApi.InputPhoto(inputFile, null, null, null, width, height), messageCaption, false, null, false));
+        if (TD.hasValidPhotoDimensions(width, height)) {
+          TdApi.InputFileGenerated inputFile = PhotoGenerationInfo.newFile(filePath, rotation);
+          out.add(new TdApi.InputMessagePhoto(new TdApi.InputPhoto(inputFile, null, null, null, width, height), messageCaption, false, null, false));
+        } else {
+          out.add(new TdApi.InputMessageDocument(new TdApi.InputDocument(TD.createInputFile(filePath), null, false), messageCaption));
+        }
         return messageCaption != null;
       }
 

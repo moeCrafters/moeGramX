@@ -10819,9 +10819,14 @@ public class MessagesController extends ViewController<MessagesController.Argume
           width = sampledWidth;
           height = sampledHeight;
         }
-        TdApi.InputFileGenerated inputFile = PhotoGenerationInfo.newFile(path, U.getRotationForExifOrientation(orientation));
-        TdApi.InputMessagePhoto photo = tdlib.filegen().createThumbnail(new TdApi.InputMessagePhoto(new TdApi.InputPhoto(inputFile, null, null, null, width, height), null, false, selfDestructType, false), isSecret);
-        UI.post(() -> tdlib.sendMessage(chatId, topicId, replyTo, sendOptions, photo));
+        if (selfDestructType == null && !TD.hasValidPhotoDimensions(width, height)) {
+          TdApi.InputMessageDocument document = new TdApi.InputMessageDocument(new TdApi.InputDocument(TD.createInputFile(path), null, false), null);
+          tdlib.sendMessage(chatId, topicId, replyTo, sendOptions, document);
+        } else {
+          TdApi.InputFileGenerated inputFile = PhotoGenerationInfo.newFile(path, U.getRotationForExifOrientation(orientation));
+          TdApi.InputMessagePhoto photo = tdlib.filegen().createThumbnail(new TdApi.InputMessagePhoto(new TdApi.InputPhoto(inputFile, null, null, null, width, height), null, false, selfDestructType, false), isSecret);
+          UI.post(() -> tdlib.sendMessage(chatId, topicId, replyTo, sendOptions, photo));
+        }
       });
     }
   }
@@ -10898,8 +10903,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
           final int width = size[0];
           final int height = size[1];
 
+          final boolean sendAsFile = asFiles || (file.getSelfDestructType() == null && !TD.hasValidPhotoDimensions(width, height));
           final TdApi.InputFile inputFile;
-          if (asFiles && PhotoGenerationInfo.isEmpty(file)) {
+          if (sendAsFile && PhotoGenerationInfo.isEmpty(file)) {
             inputFile = TD.createInputFile(file.getFilePath());
           } else {
             inputFile = PhotoGenerationInfo.newFile(file);
@@ -10907,7 +10913,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
           TdApi.FormattedText caption = file.getCaption(true, !disableMarkdown);
 
-          if (asFiles) {
+          if (sendAsFile) {
             content = tdlib.filegen().createThumbnail(new TdApi.InputMessageDocument(new TdApi.InputDocument(inputFile, null, false), caption), isSecretChat);
           } else {
             content = tdlib.filegen().createThumbnail(new TdApi.InputMessagePhoto(new TdApi.InputPhoto(inputFile, null, null, null, width, height), caption, showCaptionAboveMedia, file.getSelfDestructType(), hasSpoiler), isSecretChat);

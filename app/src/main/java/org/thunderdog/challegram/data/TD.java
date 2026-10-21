@@ -146,6 +146,12 @@ import tgx.td.TdConstants;
 import tgx.td.data.MessageWithProperties;
 
 public class TD {
+  public static boolean hasValidPhotoDimensions (int width, int height) {
+    return width > 0 && height > 0 &&
+      (long) width + height <= 10000 &&
+      (long) Math.max(width, height) < 20L * Math.min(width, height);
+  }
+
 
   public static final int COMBINE_MODE_NONE = 0;
   public static final int COMBINE_MODE_MEDIA = 1;
@@ -7088,8 +7094,9 @@ public class TD {
       final int width = size[0];
       final int height = size[1];
 
+      final boolean sendAsFile = asFiles || (file.getSelfDestructType() == null && !hasValidPhotoDimensions(width, height));
       final TdApi.InputFile inputFile;
-      if (asFiles && PhotoGenerationInfo.isEmpty(file)) {
+      if (sendAsFile && PhotoGenerationInfo.isEmpty(file)) {
         inputFile = TD.createInputFile(file.getFilePath());
       } else {
         inputFile = PhotoGenerationInfo.newFile(file);
@@ -7097,7 +7104,7 @@ public class TD {
 
       TdApi.FormattedText caption = file.getCaption(true, !disableMarkdown);
 
-      if (asFiles) {
+      if (sendAsFile) {
         content = tdlib.filegen().createThumbnail(new TdApi.InputMessageDocument(new TdApi.InputDocument(inputFile, null, false), caption), isSecretChat);
       } else {
         content = tdlib.filegen().createThumbnail(new TdApi.InputMessagePhoto(new TdApi.InputPhoto(inputFile, null, null, null, width, height), caption, showCaptionAboveMedia, file.getSelfDestructType(), hasSpoiler), isSecretChat);

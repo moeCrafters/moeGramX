@@ -1824,7 +1824,14 @@ public class MediaItem implements MessageSourceProvider, InvalidateContentProvid
         }
         return new TdApi.InputMessagePhoto(new TdApi.InputPhoto(file, null, null, null, 640, 640), caption, showCaptionAboveMedia, null, false);
       case TYPE_PHOTO:
+        if (!TD.hasValidPhotoDimensions(width, height)) {
+          return new TdApi.InputMessageDocument(new TdApi.InputDocument(file, null, false), caption);
+        }
+        return new TdApi.InputMessagePhoto(new TdApi.InputPhoto(file, null, null, null, width, height), caption, showCaptionAboveMedia, null, false);
       case TYPE_GALLERY_PHOTO:
+        if (!TD.hasValidPhotoDimensions(width, height)) {
+          return new TdApi.InputMessageDocument(new TdApi.InputDocument(file, null, false), caption);
+        }
         return new TdApi.InputMessagePhoto(new TdApi.InputPhoto(file, null, null, null, width, height), caption, showCaptionAboveMedia, null, type == TYPE_GALLERY_PHOTO && hasSpoiler);
       case TYPE_VIDEO:
         return new TdApi.InputMessageVideo(new TdApi.InputVideo(file, null, null, 0, null, sourceVideo.duration, sourceVideo.width, sourceVideo.height, sourceVideo.supportsStreaming), caption, showCaptionAboveMedia, null, false);
