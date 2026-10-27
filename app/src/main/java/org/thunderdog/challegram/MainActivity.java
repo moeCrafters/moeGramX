@@ -117,6 +117,7 @@ import me.vkryl.core.ArrayUtils;
 import me.vkryl.core.StringUtils;
 import me.vkryl.core.lambda.CancellableRunnable;
 import me.vkryl.core.lambda.RunnableData;
+import moe.kirao.mgx.KeepAliveHelper;
 import moe.kirao.mgx.MoexConfig;
 import tgx.td.ChatId;
 import tgx.td.MessageId;
@@ -148,6 +149,8 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
     TdlibManager.instance().global().addCountersListener(this);
     TdlibManager.instance().global().addResolvableProblemAvailabilityListener(this);
     reloadTdlib();
+
+    KeepAliveHelper.sync(this);
 
     tempSavedInstanceState = savedInstanceState;
     Intent intent = getIntent();
@@ -553,6 +556,7 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
   @Override
   public void onAuthorizationStateChanged (final TdlibAccount account, final TdApi.AuthorizationState authorizationState, final int status) {
     processAuthorizationStateChange(account, authorizationState, status);
+    UI.post(() -> KeepAliveHelper.sync(this));
   }
 
   // Stack initialization
@@ -886,6 +890,13 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
 
     if (action.startsWith(Intents.ACTION_OPEN_PLAYER)) {
       openPlayerController(intent.getIntExtra("account_id", TdlibAccount.NO_ID));
+      return true;
+    }
+
+    if (Intents.ACTION_OPEN_KEEP_ALIVE_SETTINGS.equals(action)) {
+      SettingsNotificationController c = new SettingsNotificationController(this, currentTdlib());
+      c.setArguments(new SettingsNotificationController.Args(0).setHighlightItemId(R.id.btn_keepAliveService));
+      navigateToSafely(c);
       return true;
     }
 

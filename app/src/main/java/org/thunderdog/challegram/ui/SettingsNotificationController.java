@@ -110,6 +110,8 @@ import me.vkryl.core.BitwiseUtils;
 import me.vkryl.core.StringUtils;
 import me.vkryl.core.collection.IntList;
 import me.vkryl.core.lambda.FutureBool;
+import moe.kirao.mgx.KeepAliveHelper;
+import moe.kirao.mgx.MoexConfig;
 import tgx.bridge.DeviceTokenRetriever;
 import tgx.td.ChatId;
 import tgx.td.Td;
@@ -125,6 +127,7 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
     public final long chatId;
     public final TdApi.NotificationSettingsScope scope;
     public final @Section int section;
+    private int highlightItemId;
 
     public Args (@Section int section, long chatId) {
       this.section = section;
@@ -142,6 +145,11 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
       this.section = Section.DEFAULT;
       this.scope = scope;
       this.chatId = 0;
+    }
+
+    public Args setHighlightItemId (int highlightItemId) {
+      this.highlightItemId = highlightItemId;
+      return this;
     }
   }
 
@@ -242,6 +250,7 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
   private boolean customHasMore, callHasMore;
   private TdApi.NotificationSettingsScope scope;
   private int specificSection = Section.DEFAULT;
+  private int highlightItemId;
 
   @Retention(RetentionPolicy.SOURCE)
   @IntDef({
@@ -298,6 +307,7 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
     setCustomChatId(args.chatId);
     setScope(args.scope);
     this.specificSection = args.section;
+    this.highlightItemId = args.highlightItemId;
   }
 
   public boolean compareArguments (Args args) {
@@ -459,7 +469,7 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
       case TdlibNotificationManager.Status.DISABLED_APP_SYNC:
         return R.string.TurnSyncOnApp;
       case TdlibNotificationManager.Status.PUSH_SERVICE_MISSING:
-        return R.string.InstallGooglePlayServices;
+        return R.string.KeepAliveServiceTurnOn;
       case TdlibNotificationManager.Status.INTERNAL_ERROR:
         return R.string.ShareNotificationError;
       case TdlibNotificationManager.Status.PUSH_SERVICE_ERROR:
@@ -539,7 +549,7 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
         guideRes = R.string.NotificationsGuideSyncAppOff;
         break;
       case TdlibNotificationManager.Status.PUSH_SERVICE_MISSING:
-        guideRes = R.string.NotificationsGuideFirebaseUnavailable;
+        guideRes = R.string.NotificationsGuideKeepAlive;
         break;
       case TdlibNotificationManager.Status.PUSH_SERVICE_ERROR:
         return Lang.getMarkdownString(this, R.string.NotificationsGuideFirebaseError, Lang.boldCreator(), tdlib.context().getTokenError());
@@ -593,6 +603,13 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
       }
     }
     return text;
+  }
+
+  private void onKeepAliveServiceChanged () {
+    adapter.updateValuedSettingById(R.id.btn_keepAliveService);
+    KeepAliveHelper.sync(context);
+    checkInErrorMode();
+    tdlib.context().global().notifyResolvableProblemAvailabilityMightHaveChanged();
   }
 
   private List<ListItem> newErrorItems () {
@@ -1029,6 +1046,7 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
       }
 
       updateNotificationModeHint(false);
+      KeepAliveHelper.sync(context);
 
       boolean hadAccountsList = oldMode == NOTIFICATION_MODE_SELECTED;
       boolean hasAccountsList = newMode == NOTIFICATION_MODE_SELECTED;
@@ -1335,6 +1353,8 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
         } else if (itemId == R.id.btn_foregroundSync) {
           boolean value = Settings.instance().getNewSetting(Settings.SETTING_FLAG_FOREGROUND_SERVICE_ENABLED);
           view.getToggler().setRadioEnabled(value, isUpdate);
+        } else if (itemId == R.id.btn_keepAliveService) {
+          view.getToggler().setRadioEnabled(KeepAliveHelper.isEnabled(), isUpdate);
         } else if (itemId == R.id.btn_inApp_chatSounds) {
           view.getToggler().setRadioEnabled(tdlib.notifications().areInAppChatSoundsEnabled(), isUpdate);
         } else if (itemId == R.id.btn_customChat_pinnedMessages) {
@@ -1606,6 +1626,11 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
           items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
           items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, Lang.getMarkdownString(this, R.string.ForegroundSyncDesc)));
         }
+
+        items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
+        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_keepAliveService, 0, R.string.KeepAliveService));
+        items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
+        items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, R.string.KeepAliveServiceInfo));
 
         items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
         items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_archiveSettings, 0, R.string.ArchiveSettings));
@@ -2106,6 +2131,7 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
       boolean toggleValue = adapter.toggleView(v);
       adapter.processToggle(v, item, toggleValue);
       tdlib.context().setForceEnableNotifications(selectedAccount.id, toggleValue);
+      KeepAliveHelper.sync(context);
       if (selectedAccount.id == tdlib.id()) {
         context.getDrawer().checkSettingsClickBait(); // FIXME re-work to listeners
       }
@@ -2142,6 +2168,9 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
       context.tooltipManager().builder(v).icon(R.drawable.baseline_info_24)
         .show(tdlib, Lang.getMarkdownString(this, value ? R.string.ForegroundSyncDescOn : R.string.ForegroundSyncDescOff))
         .hideDelayed(true, 5, TimeUnit.SECONDS);
+    } else if (viewId == R.id.btn_keepAliveService) {
+      MoexConfig.instance().setKeepAliveService(!KeepAliveHelper.isEnabled());
+      onKeepAliveServiceChanged();
     } else if (viewId == R.id.btn_inApp_chatSounds) {
       tdlib.notifications().toggleInAppChatSoundsEnabled();
       adapter.updateValuedSettingById(R.id.btn_inApp_chatSounds);
@@ -2259,7 +2288,9 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
           break;
         }
         case TdlibNotificationManager.Status.PUSH_SERVICE_MISSING: {
-          Intents.openLink("https://play.google.com/store/apps/details?id=com.google.android.gms");
+          // Installing Google Play Services wouldn't help a build without its push support; the background connection does
+          MoexConfig.instance().setKeepAliveService(true);
+          onKeepAliveServiceChanged();
           break;
         }
         case TdlibNotificationManager.Status.BACKGROUND_RESTRICTED: {
@@ -2896,6 +2927,13 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
       adapter.updateValuedSettingById(R.id.btn_passcode);
       adapter.updateValuedSettingById(R.id.btn_passcodeCalls);
       updateCallSettingsReset();
+    }
+    if (highlightItemId != 0) {
+      int position = adapter.indexOfViewById(highlightItemId);
+      if (position != -1) {
+        highlightItemId = 0;
+        scrollToAndHighlight(position);
+      }
     }
   }
 

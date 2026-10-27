@@ -172,8 +172,18 @@
       android:stopWithTask="false">
       <property
         android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-        android:value="Telegram X is a messaging app. Users expect to receive instant new message notifications, and the app to be auto-started. A foreground service is required for push messages that require one-time end-to-end encryption key exchange (such as when users receive the first message from a new Secret Chat), for which there is no Firebase Cloud Messaging integration. Other foreground service types do not fit this use case, or can't be used on Android 15 because there are time limits or auto-starting on boot is not allowed. Using the Android work manager isn't an option either." />
+        android:value="moeGramX is a messaging app. Users expect to receive instant new message notifications, and the app to be auto-started. This foreground service has two uses. First, push messages that require one-time end-to-end encryption key exchange (such as when users receive the first message from a new Secret Chat), for which there is no Firebase Cloud Messaging integration: it runs only until the message is fetched. Second, a user-controllable background connection that keeps the connection to Telegram servers open while the app is closed, so new message notifications arrive when push delivery can't: it is on by default only where the app's push service is unavailable, and users can turn it on or off in notification settings, for example when push messages are delayed or blocked. It then runs indefinitely and must start on boot. Other foreground service types do not fit these uses, or can't be used on Android 15 because there are time limits or auto-starting on boot is not allowed. Using the Android work manager (delays of minutes or more) isn't an option either." />
     </service>
+
+    <receiver
+      android:name="moe.kirao.mgx.KeepAliveHelper$BootReceiver"
+      android:enabled="true"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+    </receiver>
 
     <service
       android:name=".service.SyncContactsService"

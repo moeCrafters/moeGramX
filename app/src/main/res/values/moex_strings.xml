@@ -119,4 +119,10 @@
   <string name="BotTokenLoginHint">Enter the token you got from @BotFather.</string>
   <string name="BotNoChats">No chat list for bots\n\nTelegram doesn\'t let bots keep message history. Search by username to open a chat; new messages stay until the app restarts.</string>
   <string name="BotSharedMediaUnavailable">Shared media browsing is not available for bot accounts.</string>
+  <string name="KeepAliveService">Background connection</string>
+  <string name="KeepAliveServiceTitle">Sprinkling moe over chats ~</string>
+  <string name="KeepAliveServiceText">Waiting for new messages</string>
+  <string name="KeepAliveServiceInfo">Keep a connection to Telegram while the app is closed, so new messages arrive even when push notifications are delayed or blocked. Android shows an ongoing notification while it\'s on, and battery usage may increase.</string>
+  <string name="KeepAliveServiceTurnOn">Turn on background connection</string>
+  <string name="NotificationsGuideKeepAlive">This version of moeGramX can\'t get push notifications on this device, so new messages only arrive while the app is open. Turn on **Background connection** to stay connected to Telegram while the app is closed.</string>
 </resources>

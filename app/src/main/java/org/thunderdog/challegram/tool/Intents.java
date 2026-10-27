@@ -108,6 +108,7 @@ public class Intents {
 
   public static final String ACTION_OPEN_LOGS = PACKAGE_NAME + ".OPEN_LOGS";
   public static final String ACTION_OPEN_PLAYER = PACKAGE_NAME + ".OPEN_PLAYER";
+  public static final String ACTION_OPEN_KEEP_ALIVE_SETTINGS = PACKAGE_NAME + ".OPEN_KEEP_ALIVE_SETTINGS";
 
   public static final String ACTION_LOCATION_VIEW = PACKAGE_NAME + ".ACTION_VIEW_LOCATION";
   public static final String ACTION_LOCATION_RESOLVE = PACKAGE_NAME + ".ACTION_RESOLVE_LOCATION";

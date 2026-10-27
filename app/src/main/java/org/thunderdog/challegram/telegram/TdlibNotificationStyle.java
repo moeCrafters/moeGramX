@@ -1116,7 +1116,7 @@ public class TdlibNotificationStyle implements TdlibNotificationStyleDelegate, F
     Iterable<TdlibNotification> notifications) {
     return hasShownCall(helper, notifications) ?
       R.drawable.baseline_call_missed_24_white :
-      R.mipmap.app_notification;
+      R.drawable.app_notification;
   }
 
   private NotificationCompat.Builder buildCommonNotification (Context context, @NonNull TdlibNotificationHelper helper, int badgeCount, boolean allowPreview, @Nullable TdlibNotificationSettings settings, final List<TdlibNotification> notifications, final int category, boolean isRebuild) {

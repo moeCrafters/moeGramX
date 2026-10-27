@@ -58,6 +58,8 @@ public class MoexConfig {
   public static final String KEY_AUTO_PAUSE_MEDIA_TYPES = "auto_pause_media_types";
   public static final String KEY_AUTO_PAUSE_RESUME = "auto_pause_resume_system_playback";
   public static final String KEY_HEADER_AVATAR = "header_avatar";
+  public static final String KEY_KEEP_ALIVE_SERVICE = "keep_alive_service";
+  private static final String KEY_KEEP_ALIVE_SERVICE_STARTED = "keep_alive_service_started";
 
   public static final int START_WITH_FRONT = 0;
   public static final int START_WITH_REAR = 1;
@@ -389,6 +391,29 @@ public class MoexConfig {
 
   public static boolean shouldBypassProxyForVpn () {
     return disableProxyOnVpn && SystemUtils.isVpnActive();
+  }
+
+  /**
+   * @return the user's background connection choice, or {@code null} until they pick one
+   */
+  public @Nullable Boolean getKeepAliveService () {
+    return containsKey(KEY_KEEP_ALIVE_SERVICE) ? getBoolean(KEY_KEEP_ALIVE_SERVICE, false) : null;
+  }
+
+  public void setKeepAliveService (boolean enabled) {
+    putBoolean(KEY_KEEP_ALIVE_SERVICE, enabled);
+  }
+
+  public boolean wasKeepAliveServiceStarted () {
+    return getBoolean(KEY_KEEP_ALIVE_SERVICE_STARTED, false);
+  }
+
+  public void setKeepAliveServiceStarted (boolean started) {
+    if (started) {
+      putBoolean(KEY_KEEP_ALIVE_SERVICE_STARTED, true);
+    } else {
+      remove(KEY_KEEP_ALIVE_SERVICE_STARTED);
+    }
   }
 
   public int getAutoPauseMediaTypes () {

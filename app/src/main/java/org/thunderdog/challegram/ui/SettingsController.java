@@ -1615,7 +1615,7 @@ public class SettingsController extends ViewController<Void> implements
       colors.append(OptionColor.NORMAL);
     }
 
-    boolean notificationError = tdlib.context().getTokenState() == TdlibManager.TokenState.ERROR;
+    boolean notificationError = tdlib.notifications().hasPushServiceError();
     if (allowDebug || notificationError) {
       ids.append(R.id.btn_pushService);
       strings.append(R.string.PushServices);

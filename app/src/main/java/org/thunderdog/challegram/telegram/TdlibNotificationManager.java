@@ -81,6 +81,7 @@ import me.vkryl.core.ObjectUtils;
 import me.vkryl.core.StringUtils;
 import me.vkryl.core.lambda.RunnableData;
 import me.vkryl.leveldb.LevelDB;
+import moe.kirao.mgx.KeepAliveHelper;
 import tgx.td.ChatId;
 
 public class TdlibNotificationManager implements UI.StateListener, Passcode.LockListener, CleanupStartupDelegate {
@@ -91,9 +92,10 @@ public class TdlibNotificationManager implements UI.StateListener, Passcode.Lock
   public static final int ID_FOREGROUND_INCOMING_CALL_NOTIFICATION = Integer.MAX_VALUE - 4;
   public static final int ID_FOREGROUND_PENDING_TASK = Integer.MAX_VALUE - 5;
   public static final int ID_FOREGROUND_CALL_START = Integer.MAX_VALUE - 6;
+  public static final int ID_FOREGROUND_FETCH_TASK = Integer.MAX_VALUE - 7;
 
   public static final int IDS_PER_ACCOUNT =
-    (int) ((long) (Integer.MAX_VALUE - 7) / (long) TdlibAccount.ID_MAX) - 1;
+    (int) ((long) (Integer.MAX_VALUE - 8) / (long) TdlibAccount.ID_MAX) - 1;
 
   public static String getMessageNotificationTag (int accountId, int category) {
     String prefix = switch (category) {
@@ -627,7 +629,6 @@ public class TdlibNotificationManager implements UI.StateListener, Passcode.Lock
   public boolean hasLocalNotificationProblem () {
     return areNotificationsBlockedGlobally() || areNotificationsBlocked(scopePrivate()) ||
       areNotificationsBlocked(scopeGroup()) || areNotificationsBlocked(scopeChannel()) ||
-      !hasRemotePushService() ||
       tdlib.notifications().getNotificationBlockStatus() == TdlibNotificationManager.Status.ACCOUNT_NOT_SELECTED;
   }
 
@@ -653,12 +654,14 @@ public class TdlibNotificationManager implements UI.StateListener, Passcode.Lock
   }
 
   public boolean needSyncAlert () {
-    return isSyncDisabledGlobally() && !hasRemotePushService();
+    return isSyncDisabledGlobally() && !canDeliverInBackground();
   }
 
-  private boolean hasRemotePushService () {
-    return isHuaweiPushWorking() ||
-      DeviceTokenRetrieverInstance.get().isAvailable(AppContext.get());
+  /**
+   * @return whether this build's push service is available on the device
+   */
+  public static boolean hasRemotePushService () {
+    return DeviceTokenRetrieverInstance.get().isAvailable(AppContext.get());
   }
 
   private boolean isHuaweiPushWorking () {
@@ -666,6 +669,20 @@ public class TdlibNotificationManager implements UI.StateListener, Passcode.Lock
     TdApi.DeviceToken token = context.getToken();
     return token != null && token.getConstructor() == TdApi.DeviceTokenHuaweiPush.CONSTRUCTOR &&
       context.getTokenState() == TdlibManager.TokenState.OK;
+  }
+
+  /**
+   * @return whether new messages can reach a closed app, through the push service or the moeGramX background connection
+   */
+  private boolean canDeliverInBackground () {
+    return KeepAliveHelper.isActive() || isHuaweiPushWorking() || hasRemotePushService();
+  }
+
+  /**
+   * @return whether push token registration failed and matters, i.e. the background connection isn't delivering instead
+   */
+  public boolean hasPushServiceError () {
+    return tdlib.context().getTokenState() == TdlibManager.TokenState.ERROR && !KeepAliveHelper.isActive();
   }
 
   private boolean isSyncDisabledGlobally () {
@@ -729,8 +746,7 @@ public class TdlibNotificationManager implements UI.StateListener, Passcode.Lock
     if (CallProblems.isBackgroundRestricted(AppContext.get())) {
       return Status.BACKGROUND_RESTRICTED;
     }
-    boolean hasPushServices = hasRemotePushService();
-    if (!hasPushServices) {
+    if (!canDeliverInBackground()) {
       // Sync matters only when push service (firebase, hms, ...) unavailable
       if (isSyncDisabledGlobally())
         return Status.DISABLED_SYNC;
@@ -747,7 +763,7 @@ public class TdlibNotificationManager implements UI.StateListener, Passcode.Lock
         return Status.ACCOUNT_NOT_SELECTED;
       }
     }
-    if (tdlib.context().getTokenState() == TdlibManager.TokenState.ERROR)
+    if (hasPushServiceError())
       return Status.PUSH_SERVICE_ERROR;
     return Status.NOT_BLOCKED;
   }

@@ -734,6 +734,7 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
   private static final String JOB_ID_EXECUTE = "execute";
   private static final String JOB_ID_SYNC = "sync";
   private static final String JOB_ID_MESSAGE = "message";
+  private static final String JOB_ID_KEEP_ALIVE = "keepAlive";
   private static final String JOB_ID_VERIFICATION = "verification";
   private static final String JOB_ID_RECAPTCHA = "recaptcha";
   private static final String JOB_ID_JOB = "job";
@@ -767,6 +768,14 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
 
   public void decrementCallReferenceCount () {
     decrementReferenceCount(REFERENCE_TYPE_CALL, JOB_ID_ACTIVE_CALL);
+  }
+
+  public void incrementKeepAliveReferenceCount () {
+    incrementReferenceCount(REFERENCE_TYPE_JOB, JOB_ID_KEEP_ALIVE);
+  }
+
+  public void decrementKeepAliveReferenceCount () {
+    decrementReferenceCount(REFERENCE_TYPE_JOB, JOB_ID_KEEP_ALIVE);
   }
 
   public void incrementUiReferenceCount () {
