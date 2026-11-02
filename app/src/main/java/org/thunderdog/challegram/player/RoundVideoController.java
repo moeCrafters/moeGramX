@@ -113,6 +113,8 @@ public class RoundVideoController extends BasePlaybackController implements
   @Override
   protected void finishPlayback (Tdlib tdlib, TdApi.Message message, boolean byUserRequest) {
     roundFocus.abandon();
+    isPlaying = false;
+    pausedByRequest = false;
     closePlayer(MODE_CLOSE);
   }
 
@@ -1438,7 +1440,11 @@ public class RoundVideoController extends BasePlaybackController implements
   public void onActivityResume () {
     if (pausedByRequest) {
       pausedByRequest = false;
-      playPause(true);
+      if (roundFocus.isOtherAudioActive()) {
+        TdlibManager.instance().player().playPauseCurrent(false);
+      } else {
+        playPause(true);
+      }
     }
   }
 
