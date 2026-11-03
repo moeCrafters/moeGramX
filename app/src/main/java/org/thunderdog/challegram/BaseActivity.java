@@ -2571,7 +2571,7 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
       PopupLayout window = windows.get(i);
       if (window.isBoundWindowShowing()) {
         if (byKeyPress && window.canHideKeyboard()) {
-          return commit || window.hideSoftwareKeyboard();
+          return !commit || window.hideSoftwareKeyboard();
         }
         if (byBackPress && window.performOnBackPressed(byHeaderBackPress, commit)) {
           return true;
