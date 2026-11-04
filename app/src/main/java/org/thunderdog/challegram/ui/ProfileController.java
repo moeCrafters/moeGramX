@@ -2482,10 +2482,15 @@ public class ProfileController extends ViewController<ProfileController.Args> im
     TdApi.Chat chat = userFull != null && userFull.personalChatId != 0 ? tdlib.chat(userFull.personalChatId) : null;
     if (chat == null) return false;
     if (chat.lastMessage == null) {
+      setPersonalChannelData(chat, null);
       tdlib.send(new TdApi.GetChatHistory(chat.id, 0, 0, 1, false), (messages, error) -> {
         TdApi.Message message = error == null && messages.messages != null && messages.messages.length > 0 ? messages.messages[0] : null;
-        setPersonalChannelData(chat, message);
-        tdlib.uiExecute(this::checkPersonalChannel);
+        executeOnUiThreadOptional(() -> {
+          if (userFull == null || userFull.personalChatId != chat.id)
+            return;
+          setPersonalChannelData(chat, message);
+          checkPersonalChannel();
+        });
       });
       return false;
     }

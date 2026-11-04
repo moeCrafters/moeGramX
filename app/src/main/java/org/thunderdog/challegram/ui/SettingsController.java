@@ -979,24 +979,48 @@ public class SettingsController extends ViewController<Void> implements
     });
   }
 
-  private void applyPersonalChannel (ListItem item, TdApi.Chat chat) {
-    ContentPreview preview = ContentPreview.getChatListPreview(tdlib, chat.id, chat.lastMessage, false);
+  private long personalChannelHistoryChatId;
+  private @Nullable TdApi.Message personalChannelHistoryMessage;
+
+  private void applyPersonalChannel (ListItem item, TdApi.Chat chat, TdApi.Message lastMessage) {
+    ContentPreview preview = ContentPreview.getChatListPreview(tdlib, chat.id, lastMessage, false);
     item.setData(new Pair<>(new DoubleTextWrapper(tdlib, chat, false, false), preview.buildFormattedText(false)));
-    item.setStringValue(Lang.time(chat.lastMessage.date, TimeUnit.SECONDS));
+    item.setStringValue(Lang.time(lastMessage.date, TimeUnit.SECONDS));
     item.setIntValue(tdlib.chatMemberCount(chat.id));
   }
 
   private void checkPersonalChannel () {
     TdApi.Chat chat = userFull != null && userFull.personalChatId != 0 ? tdlib.chat(userFull.personalChatId) : null;
+    TdApi.Message lastMessage = chat != null ? chat.lastMessage : null;
+    if (chat == null || lastMessage != null) {
+      personalChannelHistoryChatId = 0;
+      personalChannelHistoryMessage = null;
+    } else if (personalChannelHistoryChatId == chat.id) {
+      lastMessage = personalChannelHistoryMessage;
+    } else {
+      personalChannelHistoryChatId = chat.id;
+      personalChannelHistoryMessage = null;
+      tdlib.send(new TdApi.GetChatHistory(chat.id, 0, 0, 1, false), (messages, error) -> {
+        TdApi.Message message = error == null && messages.messages != null && messages.messages.length > 0 ? messages.messages[0] : null;
+        executeOnUiThreadOptional(() -> {
+          if (personalChannelHistoryChatId == chat.id) {
+            personalChannelHistoryMessage = message;
+            checkPersonalChannel();
+          }
+        });
+      });
+    }
     int position = adapter.indexOfViewById(R.id.btn_personalChannel);
     boolean had = position != -1;
-    boolean has = chat != null && chat.lastMessage != null;
+    boolean has = lastMessage != null;
     if (had != has) {
       if (has) {
         int peerIdIndex = adapter.indexOfViewById(R.id.btn_peer_id);
         int insertAt = peerIdIndex != -1 ? peerIdIndex : adapter.indexOfViewById(R.id.btn_username);
+        if (insertAt == -1)
+          return;
         ListItem item = new ListItem(ListItem.TYPE_CHAT_PROFILE, R.id.btn_personalChannel);
-        applyPersonalChannel(item, chat);
+        applyPersonalChannel(item, chat, lastMessage);
         adapter.addItems(insertAt,
           item,
           new ListItem(ListItem.TYPE_SEPARATOR)
@@ -1005,7 +1029,7 @@ public class SettingsController extends ViewController<Void> implements
         adapter.removeRange(position, 2);
       }
     } else if (has) {
-      applyPersonalChannel(adapter.getItems().get(position), chat);
+      applyPersonalChannel(adapter.getItems().get(position), chat, lastMessage);
       adapter.notifyItemChanged(position);
     }
   }
