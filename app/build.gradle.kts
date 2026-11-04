@@ -993,6 +993,14 @@ android {
         ))
       }
 
+      val buildLabelTask = project.tasks.register<GenerateBuildLabelTask>(
+        "generate${variant.name.replaceFirstChar { it.uppercase() }}BuildLabel"
+      ) {
+        description = "Records the date-based build label shown as the app version in settings"
+        repository.set(project.layout.projectDirectory)
+      }
+      variant.sources.assets?.addGeneratedSourceDirectory(buildLabelTask, GenerateBuildLabelTask::outputDirectory)
+
       val extraFolders = findExtraFolders(sdkVariant)
       extraFolders.forEach { folderName ->
         variant.sources.manifests.addStaticManifestFile(

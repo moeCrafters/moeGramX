@@ -155,7 +155,7 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
   @Override
   public boolean onLongClick (View v) {
     if (v.getId() == R.id.btn_build) {
-      UI.copyText(String.join("\n", Lang.getStringSecure(R.string.MoexVer), U.getUsefulMetadata(tdlib)), R.string.CopiedText);
+      UI.copyText(String.join("\n", Lang.getAppBuildLabel(), U.getUsefulMetadata(tdlib)), R.string.CopiedText);
     }
     return false;
   }
@@ -535,7 +535,7 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
         items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_moexSourceLink, R.drawable.baseline_code_24, R.string.MoexSourceText));
         items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
 
-        items.add(new ListItem(ListItem.TYPE_BUILD_NO, R.id.btn_build, 0, R.string.MoexVer, false));
+        items.add(new ListItem(ListItem.TYPE_BUILD_NO, R.id.btn_build, 0, Lang.getAppBuildLabel(), false));
         break;
     }
     adapter.setItems(items, false);

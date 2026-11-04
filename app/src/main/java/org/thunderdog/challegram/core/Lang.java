@@ -57,6 +57,8 @@ import org.thunderdog.challegram.util.CustomTypefaceSpan;
 import org.thunderdog.challegram.util.StringList;
 import org.thunderdog.challegram.util.text.Text;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.text.DateFormatSymbols;
@@ -1200,6 +1202,20 @@ public class Lang {
       msg += " (emulator)";
     }
     return msg;
+  }
+
+  private static String appBuildLabel;
+
+  public static String getAppBuildLabel () {
+    if (appBuildLabel == null) {
+      try (BufferedReader reader = new BufferedReader(new InputStreamReader(AppContext.get().getAssets().open("build_label")))) {
+        appBuildLabel = reader.readLine().trim();
+      } catch (Throwable t) {
+        Log.e("Unable to read build label", t);
+        appBuildLabel = U.getVersionName();
+      }
+    }
+    return Lang.getString(R.string.AppNameAndVersionOverride, appBuildLabel);
   }
 
   // Pinned message

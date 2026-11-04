@@ -565,7 +565,7 @@ public class SettingsController extends ViewController<Void> implements
         } else if (itemId == R.id.btn_moexSettings) {
           view.setData(R.string.MoexSettings);
         } else if (itemId == R.id.btn_checkUpdates) {
-          view.setData(R.string.MoexVer);
+          view.setData(Lang.getAppBuildLabel());
         } else if (itemId == R.id.btn_devices) {
           if (sessions == null) {
             view.setData(R.string.LoadingInformation);
