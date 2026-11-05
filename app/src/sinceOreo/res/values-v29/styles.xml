@@ -12,6 +12,7 @@
         <item name="android:timePickerDialogTheme">@style/DialogTheme</item>
         <item name="android:navigationBarColor">@color/navigation_bar</item>
         <item name="android:windowBackground">@color/splash</item>
+        <item name="android:colorBackground">@color/splash</item>
         <item name="android:forceDarkAllowed">false</item>
     </style>
 
@@ -27,6 +28,7 @@
         <item name="android:timePickerDialogTheme">@style/DialogTheme</item>
         <item name="android:navigationBarColor">@color/navigation_bar</item>
         <item name="android:windowBackground">@color/splash</item>
+        <item name="android:colorBackground">@color/splash</item>
         <item name="android:forceDarkAllowed">false</item>
     </style>
 </resources>

@@ -18,6 +18,7 @@ import android.Manifest;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
+import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.app.UiModeManager;
 import android.content.BroadcastReceiver;
@@ -488,6 +489,7 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
 
     UI.clearActivity(this);
     updateWindowContextTheme();
+    updateTaskDescriptionColor();
     if (Config.USE_CUSTOM_NAVIGATION_COLOR) {
       this.isWindowLight = !Theme.isDark();
     }
@@ -915,6 +917,15 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
 
   public void updateWindowContextTheme() {
     getWindow().getContext().getTheme().applyStyle(Theme.isDark() ? R.style.AppTheme_Dark : R.style.AppTheme, true);
+  }
+
+  private void updateTaskDescriptionColor () {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      setTaskDescription(new ActivityManager.TaskDescription.Builder()
+        .setBackgroundColor(ColorUtils.color(255, Theme.backgroundColor()))
+        .build()
+      );
+    }
   }
 
   public void setWindowDecorSystemUiVisibility (int visibility, boolean remember) {
@@ -3585,6 +3596,9 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
     }
     if (Config.USE_CUSTOM_NAVIGATION_COLOR) {
       updateNavigationBarColor();
+    }
+    if (!areTemp) {
+      updateTaskDescriptionColor();
     }
   }
 
