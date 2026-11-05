@@ -19,6 +19,7 @@ import android.graphics.RectF;
 import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewParent;
 
 import androidx.annotation.NonNull;
@@ -706,7 +707,7 @@ public class TGMessageMedia extends TGMessage {
 
   // Hot touch
 
-  private boolean scheduledHotOpen, hotOpened;
+  private boolean scheduledHotOpen, hotOpened, hotReopen;
   private float hotStartX, hotStartY;
   private CancellableRunnable hotOpen;
 
@@ -732,6 +733,7 @@ public class TGMessageMedia extends TGMessage {
       public void act () {
         if (scheduledHotOpen && hotOpen == this) {
           hotOpen = null;
+          scheduledHotOpen = false;
           openHot(view);
         }
       }
@@ -756,10 +758,21 @@ public class TGMessageMedia extends TGMessage {
         if (c != null) {
           c.hideSoftwareKeyboard();
         }
-        secretController = MediaViewController.openSecret(this);
-        if (secretController == null) {
+        secretController = MediaViewController.openSecret(this, hotReopen);
+        if (secretController == null || secretController.isDestroyed()) {
           currentParent.requestDisallowInterceptTouchEvent(false);
           hotOpened = false;
+          secretController = null;
+        } else {
+          MediaViewController controller = secretController;
+          controller.addDestroyListener(() -> {
+            if (secretController == controller) {
+              currentParent.requestDisallowInterceptTouchEvent(false);
+              hotOpened = false;
+              currentParent = null;
+              secretController = null;
+            }
+          });
         }
       }
     }
@@ -841,6 +854,7 @@ public class TGMessageMedia extends TGMessage {
       switch (e.getAction()) {
         case MotionEvent.ACTION_DOWN: {
           cancelScheduledHotOpening(view, false);
+          hotReopen = !isOutgoing() && isHotTimerStarted();
           hotStartX = e.getX();
           hotStartY = e.getY();
           scheduledHotOpen = hotStartX >= cellLeft && hotStartX <= cellRight && hotStartY >= cellTop && hotStartY <= cellBottom;
@@ -851,9 +865,12 @@ public class TGMessageMedia extends TGMessage {
           break;
         }
         case MotionEvent.ACTION_MOVE: {
-          if (scheduledHotOpen && Math.max(Math.abs(hotStartX - e.getX()), Math.abs(hotStartY - e.getY())) > Screen.getTouchSlop()) {
-            cancelScheduledHotOpening(view, false);
-            return true;
+          if (Math.max(Math.abs(hotStartX - e.getX()), Math.abs(hotStartY - e.getY())) > Screen.getTouchSlop()) {
+            hotReopen = false;
+            if (scheduledHotOpen) {
+              cancelScheduledHotOpening(view, false);
+              return true;
+            }
           }
           break;
         }
@@ -868,9 +885,12 @@ public class TGMessageMedia extends TGMessage {
         }
         case MotionEvent.ACTION_UP: {
           if (scheduledHotOpen) {
-            cancelScheduledHotOpening(view, true);
+            cancelScheduledHotOpening(view, !hotReopen);
+            if (hotReopen) {
+              openHot(view);
+            }
           }
-          if (hotOpened) {
+          if (hotOpened && !(hotReopen && e.getEventTime() - e.getDownTime() < ViewConfiguration.getLongPressTimeout())) {
             closeHot(view, false, true);
           }
           break;

@@ -352,6 +352,7 @@ public class MediaViewController extends ViewController<MediaViewController.Args
     public static final int FLAG_DISALLOW_SET_DESTRUCTION_TIMER = 1 << 1;
     public static final int FLAG_DELETE_FILE_ON_EXIT = 1 << 2;
     public static final int FLAG_DISALLOW_SEND_BUTTON_HAPTIC_MENU = 1 << 3;
+    public static final int FLAG_CLOSE_SECRET_ON_TAP = 1 << 4;
 
     public Args setFlag (int flag) {
       this.flags = BitwiseUtils.setFlag(flags, flag, true);
@@ -5093,6 +5094,9 @@ public class MediaViewController extends ViewController<MediaViewController.Args
           return true;
         }
         if (mode == MODE_SECRET) {
+          if (e.getAction() == MotionEvent.ACTION_UP && hasFlag(Args.FLAG_CLOSE_SECRET_ON_TAP)) {
+            forceClose();
+          }
           return true;
         }
         flingDetector.onTouchEvent(e);
@@ -8488,7 +8492,7 @@ public class MediaViewController extends ViewController<MediaViewController.Args
     openWithArgs(context, args);
   }
 
-  public static MediaViewController openSecret (TGMessageMedia photo) {
+  public static MediaViewController openSecret (TGMessageMedia photo, boolean closeOnTap) {
     ViewController<?> context = photo.controller();
     MediaItem item = MediaItem.valueOf(context.context(), context.tdlib(), photo.getMessage());
     if (item == null) {
@@ -8498,6 +8502,7 @@ public class MediaViewController extends ViewController<MediaViewController.Args
     stack.set(item);
     item.setSecretPhoto(photo);
     Args args = new Args(context, MODE_SECRET, stack);
+    args.setFlag(Args.FLAG_CLOSE_SECRET_ON_TAP, closeOnTap);
     return openWithArgs(context, args);
   }
 
