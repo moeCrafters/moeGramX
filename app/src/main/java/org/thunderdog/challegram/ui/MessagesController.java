@@ -10821,7 +10821,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
         }
         if (selfDestructType == null && !TD.hasValidPhotoDimensions(width, height)) {
           TdApi.InputMessageDocument document = new TdApi.InputMessageDocument(new TdApi.InputDocument(TD.createInputFile(path), null, false), null);
-          tdlib.sendMessage(chatId, topicId, replyTo, sendOptions, document);
+          UI.post(() -> tdlib.sendMessage(chatId, topicId, replyTo, sendOptions, document));
         } else {
           TdApi.InputFileGenerated inputFile = PhotoGenerationInfo.newFile(path, U.getRotationForExifOrientation(orientation));
           TdApi.InputMessagePhoto photo = tdlib.filegen().createThumbnail(new TdApi.InputMessagePhoto(new TdApi.InputPhoto(inputFile, null, null, null, width, height), null, false, selfDestructType, false), isSecret);

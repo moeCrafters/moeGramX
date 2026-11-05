@@ -87,6 +87,13 @@ import org.thunderdog.challegram.helper.FoundUrls;
 import org.thunderdog.challegram.helper.InlineSearchContext;
 import org.thunderdog.challegram.helper.editable.EditableHelper;
 import org.thunderdog.challegram.loader.ComplexReceiver;
+import org.thunderdog.challegram.loader.ImageFile;
+import org.thunderdog.challegram.loader.ImageGalleryFile;
+import org.thunderdog.challegram.loader.ImageStrictCache;
+import org.thunderdog.challegram.mediaview.MediaSpoilerSendDelegate;
+import org.thunderdog.challegram.mediaview.MediaViewController;
+import org.thunderdog.challegram.mediaview.data.MediaItem;
+import org.thunderdog.challegram.mediaview.data.MediaStack;
 import org.thunderdog.challegram.navigation.LocaleChanger;
 import org.thunderdog.challegram.navigation.RtlCheckListener;
 import org.thunderdog.challegram.navigation.ViewController;
@@ -115,6 +122,7 @@ import org.thunderdog.challegram.util.text.quotes.QuoteSpan;
 import org.thunderdog.challegram.widget.InputWrapperWrapper;
 import org.thunderdog.challegram.widget.NoClipEditText;
 
+import java.io.File;
 import java.io.InputStream;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -127,6 +135,7 @@ import me.vkryl.android.animator.ListAnimator;
 import me.vkryl.android.animator.ReplaceAnimator;
 import me.vkryl.android.text.CodePointCountFilter;
 import me.vkryl.core.BitwiseUtils;
+import me.vkryl.core.FileUtils;
 import me.vkryl.core.StringUtils;
 import me.vkryl.core.lambda.Destroyable;
 import tgx.td.ChatId;
@@ -1603,12 +1612,43 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
             TdApi.InputFileGenerated generated = PhotoGenerationInfo.newFile(path, 0, timestamp, true, 512);
             content = tdlib.filegen().createThumbnail(new TdApi.InputMessageSticker(new TdApi.InputSticker(generated, null, imageWidth, imageHeight), null), isSecretChat);
           } else {
-            if (TD.hasValidPhotoDimensions(imageWidth, imageHeight)) {
-              TdApi.InputFileGenerated generated = PhotoGenerationInfo.newFile(path, 0, timestamp, false, 0);
-              content = tdlib.filegen().createThumbnail(new TdApi.InputMessagePhoto(new TdApi.InputPhoto(generated, null, null, null, imageWidth, imageHeight), null, false, null, false), isSecretChat);
-            } else {
-              content = new TdApi.InputMessageDocument(new TdApi.InputDocument(TD.createInputFile(path), null, false), null);
+            File file = U.generateMediaPath(true, mediaType == MediaType.PNG ? "png" : mediaType == MediaType.GIF ? "gif" : "jpg");
+            boolean copied = U.copyFile(UI.getContext(), uri, file);
+            if (needPermission) {
+              inputContentInfo.releasePermission();
             }
+            if (!copied) {
+              FileUtils.deleteFile(file);
+              return;
+            }
+            U.toGalleryFile(file, false, galleryFile -> {
+              if (galleryFile == null) {
+                FileUtils.deleteFile(file);
+                return;
+              }
+              if (controller.isDestroyed() || controller.showSlowModeRestriction(this, null) || controller.showRestriction(this, RightId.SEND_PHOTOS)) {
+                ImageStrictCache.instance().forget(galleryFile);
+                FileUtils.deleteFile(file);
+                return;
+              }
+              controller.hideAllKeyboards();
+              MediaStack stack = new MediaStack(controller.context(), tdlib);
+              stack.set(new MediaItem(controller.context(), tdlib, galleryFile));
+              MediaViewController mediaViewController = new MediaViewController(controller.context(), tdlib);
+              mediaViewController.setArguments(
+                MediaViewController.Args.fromGallery(controller, null, null,
+                  new MediaSpoilerSendDelegate() {
+                    @Override
+                    public boolean sendSelectedItems (View view, ArrayList<ImageFile> images, TdApi.MessageSendOptions options, boolean disableMarkdown, boolean asFiles, boolean showCaptionAboveMedia, boolean hasSpoiler) {
+                      return controller.sendPhotosAndVideosCompressed(new ImageGalleryFile[] {galleryFile}, false, options, disableMarkdown, asFiles, showCaptionAboveMedia, hasSpoiler);
+                    }
+                  },
+                  stack, controller.areScheduledOnly()
+                ).setReceiverChatId(chatId)
+                 .setFlag(MediaViewController.Args.FLAG_DELETE_FILE_ON_EXIT));
+              mediaViewController.open();
+            });
+            return;
           }
 
           UI.post(() -> {
