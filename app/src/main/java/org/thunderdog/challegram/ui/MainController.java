@@ -100,6 +100,7 @@ import org.thunderdog.challegram.telegram.ChatFilter;
 import org.thunderdog.challegram.telegram.ChatFolderStyle;
 import org.thunderdog.challegram.telegram.ChatFoldersListener;
 import org.thunderdog.challegram.telegram.CounterChangeListener;
+import org.thunderdog.challegram.telegram.DateChangeListener;
 import org.thunderdog.challegram.telegram.GlobalCountersListener;
 import org.thunderdog.challegram.telegram.Tdlib;
 import org.thunderdog.challegram.telegram.TdlibCounter;
@@ -167,7 +168,7 @@ import tgx.td.TdConstants;
 import moe.kirao.mgx.MoexConfig;
 import moe.kirao.mgx.utils.RecentChannelsTracker;
 
-public class MainController extends ViewPagerController<Void> implements Menu, MoreDelegate, OverlayButtonWrap.Callback, TdlibOptionListener, AppUpdater.Listener, ChatFoldersListener, GlobalCountersListener, Settings.ChatFolderSettingsListener, MoexConfig.SettingsChangeListener {
+public class MainController extends ViewPagerController<Void> implements Menu, MoreDelegate, OverlayButtonWrap.Callback, TdlibOptionListener, AppUpdater.Listener, ChatFoldersListener, GlobalCountersListener, Settings.ChatFolderSettingsListener, MoexConfig.SettingsChangeListener, DateChangeListener {
   private static final long MAIN_PAGER_ITEM_ID = Long.MIN_VALUE;
   private static final long ARCHIVE_PAGER_ITEM_ID = Long.MIN_VALUE + 1;
   private static final long INVALID_PAGER_ITEM_ID = Long.MAX_VALUE;
@@ -283,6 +284,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
 
     tdlib.wallpaper().ensureWallpaperAvailability();
     tdlib.listeners().addOptionsListener(this);
+    tdlib.context().dateManager().addListener(this);
     tdlib.listeners().subscribeToChatFoldersUpdates(this);
     tdlib.context().global().addCountersListener(this);
     Settings.instance().addChatFolderSettingsListener(this);
@@ -778,6 +780,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     super.onActivityResume();
     UI.startNotificationService();
     showAnnoyingAlertsForCompliance(true);
+    updateBirthdayReminder(isFocused());
   }
 
   private void makeStartupChecks () {
@@ -1138,6 +1141,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     super.destroy();
     detachRecentChannelsHaptic();
     tdlib.listeners().removeOptionListener(this);
+    tdlib.context().dateManager().removeListener(this);
     context().appUpdater().removeListener(this);
     tdlib.context().global().removeCountersListener(this);
     Settings.instance().removeChatFolderSettingsListener(this);
@@ -1324,6 +1328,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       ((MainActivity) context()).getMessagesController(tdlib, true);
     }
     showAnnoyingAlertsForCompliance(false);
+    updateBirthdayReminder(true);
   }
 
   private boolean syncContactsInitiated;
@@ -1376,12 +1381,18 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       }
     }, null, 1000L));
     attachRecentChannelsHaptic();
-    updateBirthdayReminder(true);
   }
 
   @Override
   public void onContactCloseBirthdayUsersChanged (TdApi.CloseBirthdayUser[] birthdayUsers) {
     runOnUiThreadOptional(() -> updateBirthdayReminder(isFocused()));
+  }
+
+  @Override
+  public void onDateChanged () {
+    if (!isDestroyed()) {
+      updateBirthdayReminder(isFocused());
+    }
   }
 
   private void updateBirthdayReminder (boolean show) {
