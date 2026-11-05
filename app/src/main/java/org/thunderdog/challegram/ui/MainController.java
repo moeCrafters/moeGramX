@@ -2937,7 +2937,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       if (bottomBar == null) {
         ViewGroup parent = (ViewGroup) headerCellView.getParent();
         if (parent != null) {
-          if (headerView != null && isFocused() && !inTransformMode()) {
+          if (headerView != null && navigationController != null && navigationController.getCurrentStackItem() == this && !navigationController.isAnimating() && !inTransformMode()) {
             headerView.setTitle(this);
             View titleView = headerView.findViewById(getId());
             if (titleView != null) {
@@ -2997,7 +2997,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
         headerCell.getTopView().setTextFromToColorId(ColorId.headerTabInactiveText, ColorId.headerTabActiveText);
         ViewUtils.setBackground(headerCellView, null);
         Views.setTopMargin(headerCellView, 0);
-        if (headerView != null && isFocused() && !inTransformMode()) {
+        if (headerView != null && navigationController != null && navigationController.getCurrentStackItem() == this && !navigationController.isAnimating() && !inTransformMode()) {
           headerView.setTitle(this);
         }
       }
