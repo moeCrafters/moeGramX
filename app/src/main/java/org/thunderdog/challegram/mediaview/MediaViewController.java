@@ -5039,7 +5039,10 @@ public class MediaViewController extends ViewController<MediaViewController.Args
         if (slideAnimator != null && slideAnimator.isAnimating()) {
           return true;
         }
-        if (mode == MODE_SECRET || inCaption || (disallowIntercept && e.getAction() != MotionEvent.ACTION_DOWN)) {
+        if (mode == MODE_SECRET) {
+          return true;
+        }
+        if (inCaption || (disallowIntercept && e.getAction() != MotionEvent.ACTION_DOWN)) {
           return super.onInterceptTouchEvent(e);
         }
         switch (e.getAction()) {
