@@ -418,7 +418,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
           toggleHeaderView.setColorSet(new ToggleHeaderView2.ColorSet() {
             @Override
             public int titleColor () {
-              return getHeaderTextColor();
+              return getHeaderIconColor();
             }
 
             @SuppressLint("WrongConstant")
