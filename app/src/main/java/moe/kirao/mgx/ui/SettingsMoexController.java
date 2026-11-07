@@ -2,6 +2,7 @@ package moe.kirao.mgx.ui;
 
 import android.content.Context;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Toast;
 
 import org.thunderdog.challegram.R;
@@ -16,13 +17,16 @@ import org.thunderdog.challegram.theme.ColorId;
 import org.thunderdog.challegram.tool.UI;
 import org.thunderdog.challegram.ui.ListItem;
 import org.thunderdog.challegram.ui.RecyclerViewController;
+import org.thunderdog.challegram.ui.SettingHolder;
 import org.thunderdog.challegram.ui.SettingsAdapter;
 import org.thunderdog.challegram.unsorted.Settings;
 import org.thunderdog.challegram.v.CustomRecyclerView;
+import org.thunderdog.challegram.widget.SliderWrapView;
 
 import java.util.ArrayList;
 
 import moe.kirao.mgx.MoexConfig;
+import moe.kirao.mgx.widget.StickerChatPreviewView;
 
 public class SettingsMoexController extends RecyclerViewController<SettingsMoexController.Args> implements View.OnClickListener, View.OnLongClickListener {
   public SettingsMoexController (Context context, Tdlib tdlib) {
@@ -63,6 +67,7 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
   }
 
   private SettingsAdapter adapter;
+  private StickerChatPreviewView stickerPreview;
 
   @Override public void onClick (View v) {
     int viewId = v.getId();
@@ -121,12 +126,10 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
     } else if (viewId == R.id.btn_hideBottomBar) {
       MoexConfig.instance().toggleHideBottomBar();
       adapter.updateValuedSettingById(viewId);
-    } else if (viewId == R.id.btn_disableStickerTimestamp) {
-      MoexConfig.instance().toggleDisableStickerTimestamp();
-      adapter.updateValuedSettingById(viewId);
-    } else if (viewId == R.id.btn_roundedStickers) {
-      MoexConfig.instance().toggleRoundedStickers();
-      adapter.updateValuedSettingById(viewId);
+    } else if (viewId == R.id.btn_stickerShape) {
+      showStickerShapeOptions();
+    } else if (viewId == R.id.btn_stickerTimePosition) {
+      showStickerTimePositionOptions();
     } else if (viewId == R.id.btn_IncreaseRecents) {
       MoexConfig.instance().toggleIncreaseRecents();
       adapter.updateValuedSettingById(viewId);
@@ -255,6 +258,63 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
     }));
   }
 
+  private void showStickerShapeOptions () {
+    showSettings(new SettingsWrapBuilder(R.id.btn_stickerShape).setRawItems(new ListItem[] {
+      new ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_stickerShapeDefault, 0, R.string.Default, R.id.btn_stickerShape, MoexConfig.stickerShape == MoexConfig.STICKER_SHAPE_DEFAULT),
+      new ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_stickerShapeRounded, 0, R.string.StickerShapeRounded, R.id.btn_stickerShape, MoexConfig.stickerShape == MoexConfig.STICKER_SHAPE_ROUNDED),
+      new ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_stickerShapeBubble, 0, R.string.StickerShapeBubble, R.id.btn_stickerShape, MoexConfig.stickerShape == MoexConfig.STICKER_SHAPE_BUBBLE),
+    }).setIntDelegate((id, result) -> {
+      int shapeId = result.get(R.id.btn_stickerShape);
+      int shape;
+      if (shapeId == R.id.btn_stickerShapeRounded) {
+        shape = MoexConfig.STICKER_SHAPE_ROUNDED;
+      } else if (shapeId == R.id.btn_stickerShapeBubble) {
+        shape = MoexConfig.STICKER_SHAPE_BUBBLE;
+      } else {
+        shape = MoexConfig.STICKER_SHAPE_DEFAULT;
+      }
+      MoexConfig.instance().setStickerShape(shape);
+      adapter.updateValuedSettingById(R.id.btn_stickerShape);
+    }));
+  }
+
+  private void showStickerTimePositionOptions () {
+    ListItem hideTime = new ListItem(ListItem.TYPE_CHECKBOX_OPTION, R.id.btn_disableStickerTimestamp, 0, R.string.DisableStickerTimestamp, R.id.btn_disableStickerTimestamp, MoexConfig.hideStickerTimestamp);
+    showSettings(new SettingsWrapBuilder(R.id.btn_stickerTimePosition).setRawItems(new ListItem[] {
+      hideTime,
+      new ListItem(ListItem.TYPE_SHADOW_BOTTOM).setTextColorId(ColorId.background),
+      new ListItem(ListItem.TYPE_SHADOW_TOP).setTextColorId(ColorId.background),
+      new ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_stickerTimeOverlay, 0, R.string.Default, R.id.btn_stickerTimePosition, MoexConfig.stickerTimePosition == MoexConfig.STICKER_TIME_OVERLAY),
+      new ListItem(ListItem.TYPE_SEPARATOR_FULL),
+      new ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_stickerTimeBelow, 0, R.string.StickerTimeBelow, R.id.btn_stickerTimePosition, MoexConfig.stickerTimePosition == MoexConfig.STICKER_TIME_BELOW),
+      new ListItem(ListItem.TYPE_SEPARATOR_FULL),
+      new ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_stickerTimeBeside, 0, R.string.StickerTimeBeside, R.id.btn_stickerTimePosition, MoexConfig.stickerTimePosition == MoexConfig.STICKER_TIME_BESIDE),
+    }).setNeedSeparators(false).setSettingProcessor((item, view, isUpdate) -> {
+      if (item.getViewType() == ListItem.TYPE_RADIO_OPTION) {
+        view.setEnabledAnimated(!hideTime.isSelected(), isUpdate);
+      }
+    }).setOnSettingItemClick((view, settingsId, item, doneButton, settingsAdapter, window) -> {
+      if (item == hideTime) {
+        settingsAdapter.updateAllValuedSettings(it -> it.getViewType() == ListItem.TYPE_RADIO_OPTION);
+      }
+    }).setIntDelegate((id, result) -> {
+      if (MoexConfig.hideStickerTimestamp != (result.get(R.id.btn_disableStickerTimestamp) == R.id.btn_disableStickerTimestamp)) {
+        MoexConfig.instance().toggleDisableStickerTimestamp();
+      }
+      int positionId = result.get(R.id.btn_stickerTimePosition);
+      int position;
+      if (positionId == R.id.btn_stickerTimeBelow) {
+        position = MoexConfig.STICKER_TIME_BELOW;
+      } else if (positionId == R.id.btn_stickerTimeBeside) {
+        position = MoexConfig.STICKER_TIME_BESIDE;
+      } else {
+        position = MoexConfig.STICKER_TIME_OVERLAY;
+      }
+      MoexConfig.instance().setStickerTimePosition(position);
+      adapter.updateValuedSettingById(R.id.btn_stickerTimePosition);
+    }));
+  }
+
   private void showRoundVideoCameraOptions () {
     int selected = MoexConfig.instance().getRoundVideos();
     showSettings(new SettingsWrapBuilder(R.id.btn_rearRounds).setRawItems(new ListItem[] {
@@ -279,6 +339,18 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
   @Override
   protected void onCreateView (Context context, CustomRecyclerView recyclerView) {
     adapter = new SettingsAdapter(this) {
+      @Override
+      protected SettingHolder initCustom (ViewGroup parent) {
+        stickerPreview = new StickerChatPreviewView(SettingsMoexController.this);
+        return new SettingHolder(stickerPreview);
+      }
+
+      @Override
+      protected void setSliderValues (ListItem item, SliderWrapView view) {
+        super.setSliderValues(item, view);
+        view.setShowOnlyValue(item.getId() == R.id.btn_stickerSize);
+      }
+
       @Override
       protected void setValuedSetting (ListItem item, SettingView view, boolean isUpdate) {
         view.setDrawModifier(item.getDrawModifier());
@@ -384,10 +456,13 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
           view.setData(b.length() == 0 ? Lang.getString(R.string.BioNone) : b.toString());
         } else if (itemId == R.id.btn_hideBottomBar) {
           view.getToggler().setRadioEnabled(MoexConfig.hideBottomBar, isUpdate);
-        } else if (itemId == R.id.btn_disableStickerTimestamp) {
-          view.getToggler().setRadioEnabled(MoexConfig.hideStickerTimestamp, isUpdate);
-        } else if (itemId == R.id.btn_roundedStickers) {
-          view.getToggler().setRadioEnabled(MoexConfig.roundedStickers, isUpdate);
+        } else if (itemId == R.id.btn_stickerShape) {
+          view.setData(MoexConfig.stickerShape == MoexConfig.STICKER_SHAPE_ROUNDED ? R.string.StickerShapeRounded :
+            MoexConfig.stickerShape == MoexConfig.STICKER_SHAPE_BUBBLE ? R.string.StickerShapeBubble : R.string.Default);
+        } else if (itemId == R.id.btn_stickerTimePosition) {
+          view.setData(MoexConfig.hideStickerTimestamp ? R.string.Off :
+            MoexConfig.stickerTimePosition == MoexConfig.STICKER_TIME_BELOW ? R.string.StickerTimeBelow :
+            MoexConfig.stickerTimePosition == MoexConfig.STICKER_TIME_BESIDE ? R.string.StickerTimeBeside : R.string.Default);
         } else if (itemId == R.id.btn_IncreaseRecents) {
           view.getToggler().setRadioEnabled(MoexConfig.increaseRecents, isUpdate);
         } else if (itemId == R.id.btn_rememberOptions) {
@@ -417,6 +492,15 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
         }
       }
     };
+
+    adapter.setSliderChangeListener((wrapView, value, valueMax, valueIndex, isFinished) -> {
+      if (wrapView.getId() == R.id.btn_stickerSize) {
+        if (stickerPreview != null) {
+          stickerPreview.setHeightLocked(!isFinished);
+        }
+        MoexConfig.instance().setStickerSize(MoexConfig.STICKER_SIZE_MIN + valueIndex * MoexConfig.STICKER_SIZE_STEP);
+      }
+    });
 
     ArrayList<ListItem> items = new ArrayList<>();
     items.add(new ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL));
@@ -470,14 +554,25 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
         items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_hideBottomBar, 0, R.string.HideBottomBar));
         break;
       case CATEGORY_CHATS:
+        String[] stickerSizes = new String[(MoexConfig.STICKER_SIZE_MAX - MoexConfig.STICKER_SIZE_MIN) / MoexConfig.STICKER_SIZE_STEP + 1];
+        for (int i = 0; i < stickerSizes.length; i++) {
+          stickerSizes[i] = Lang.getString(R.string.StickerSizeDp, MoexConfig.STICKER_SIZE_MIN + i * MoexConfig.STICKER_SIZE_STEP);
+        }
         items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, R.string.MoexStickersCount));
         items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
-        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_disableStickerTimestamp, 0, R.string.DisableStickerTimestamp));
+        items.add(new ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.stickerAppearancePreview));
+        items.add(new ListItem(ListItem.TYPE_SLIDER, R.id.btn_stickerSize, 0, R.string.FileSize, false)
+          .setSliderInfo(stickerSizes, (MoexConfig.stickerSize - MoexConfig.STICKER_SIZE_MIN) / MoexConfig.STICKER_SIZE_STEP));
         items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_roundedStickers, 0, R.string.RoundedStickers));
+        items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_stickerShape, 0, R.string.StickerShape));
+        items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
+        items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_stickerTimePosition, 0, R.string.StickerTimePosition));
         items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
         items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_IncreaseRecents, 0, R.string.IncreaseRecents));
         items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
+        if (!tdlib.settings().useBubbles()) {
+          items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, R.string.StickerTimeBubblesOnly));
+        }
 
         items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, R.string.ActivityOptions));
         items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));

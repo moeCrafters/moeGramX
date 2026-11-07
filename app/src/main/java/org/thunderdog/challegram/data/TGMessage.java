@@ -3981,6 +3981,14 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     return getActualRightContentEdge() - timePartWidth;
   }
 
+  protected int getBubbleTimePartStartX (MessageView view, int innerWidth) {
+    if (Config.MOVE_BUBBLE_TIME_RTL_TO_LEFT && moveBubbleTimePartToLeft()) {
+      return getActualLeftContentEdge() + Screen.dp(10f);
+    } else {
+      return getAbsolutelyRealRightContentEdge(view, innerWidth + Screen.dp(11f));
+    }
+  }
+
   protected int getBubbleTimePartOffsetY () {
     return Screen.dp(8f);
   }
@@ -4048,7 +4056,6 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     }
 
     int innerWidth = computeBubbleTimePartWidth(false);
-    int startX;
 
     final boolean isSending = isSending();
     final boolean isFailed = isFailed();
@@ -4056,13 +4063,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     final boolean isMsgSticker = msg.content.getConstructor() == TdApi.MessageSticker.CONSTRUCTOR;
     final boolean hideStickerTimestamp = MoexConfig.hideStickerTimestamp;
 
-    boolean reverseOrder;
-
-    if ((reverseOrder = Config.MOVE_BUBBLE_TIME_RTL_TO_LEFT && moveBubbleTimePartToLeft())) {
-      startX = getActualLeftContentEdge() + Screen.dp(10f);
-    } else {
-      startX = getAbsolutelyRealRightContentEdge(view, innerWidth + Screen.dp(11f));
-    }
+    int startX = getBubbleTimePartStartX(view, innerWidth);
     int startY = bottomContentEdge - getBubbleTimePartHeight() - getBubbleTimePartOffsetY();
     if (commentButton.isVisible() && commentButton.isInline()) {
       startY -= commentButton.getAnimatedHeight(0, commentButton.getVisibility());
@@ -4072,7 +4073,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       startY -= Screen.dp(isMsgSticker ? 6f : 4f);
       RectF rectF = Paints.getRectF();
       int padding = Screen.dp(6f);
-      int rad = Screen.dp(MoexConfig.roundedStickers ? Theme.getBubbleMergeRadius() - 2 : 12f);
+      int rad = Screen.dp(MoexConfig.stickerShape != MoexConfig.STICKER_SHAPE_DEFAULT ? Theme.getBubbleMergeRadius() - 2 : 12f);
       rectF.set(startX - padding, startY, startX + innerWidth + padding, startY + Screen.dp(21f));
       c.drawRoundRect(rectF, rad, rad, Paints.fillingPaint(backgroundColor));
       startY -= Screen.dp(1f);
@@ -6321,7 +6322,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     return BitwiseUtils.hasFlag(flags, MESSAGE_FLAG_BELOW_HEADER);
   }
 
-  private boolean isBottomMessage () {
+  protected final boolean isBottomMessage () {
     return (flags & MESSAGE_FLAG_IS_BOTTOM) != 0;
   }
 

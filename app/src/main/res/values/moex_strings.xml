@@ -21,7 +21,6 @@
   <string name="MoexChatsSettings">Chats options</string>
   <string name="MoexStickersCount">Stickers</string>
   <string name="DisableStickerTimestamp">Hide time on stickers</string>
-  <string name="RoundedStickers">Rounded stickers</string>
   <string name="DrawerOptions">Drawer appearance</string>
   <string name="hidePhoneNumber">Hide phone number</string>
   <string name="EnableFeatures">Allow debug options</string>
@@ -139,4 +138,13 @@
   <string name="login_PasskeyHint">Please enter your phone number or [log in using passkey](%1$s)</string>
   <string name="PasskeyUnsupportedTitle">No supported password manager</string>
   <string name="PasskeyUnsupportedInfo">Some password managers, such as Google Password Manager, only trust the official Telegram app. Install one without this restriction, such as [Bitwarden](https://github.com/bitwarden/android), and turn it on in your device\'s password settings.</string>
+  <string name="StickerSizeDp" translatable="false">%1$d dp</string>
+  <string name="StickerShape">Shape</string>
+  <string name="StickerShapeRounded">Rounded</string>
+  <string name="StickerShapeBubble">Message bubble</string>
+  <string name="StickerTimePosition">Time position</string>
+  <string name="StickerTimeBelow">Below sticker</string>
+  <string name="StickerTimeBeside">Beside sticker</string>
+  <string name="StickerTimeBubblesOnly">Time position and hiding apply only to the bubble chat style.</string>
+  <string name="StickerPreviewMessage">I can eat glass and it doesn\'t hurt me.</string>
 </resources>

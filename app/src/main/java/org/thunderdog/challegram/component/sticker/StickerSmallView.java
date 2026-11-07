@@ -98,7 +98,7 @@ public class StickerSmallView extends View implements FactorAnimator.Target, Sti
   public void setSticker (@Nullable TGStickerObj sticker) {
     this.sticker = sticker;
     this.isAnimation = sticker != null && sticker.isAnimated();
-    float corners = MoexConfig.roundedStickers ? Screen.dp(Theme.getImageRadius()) : 0;
+    float corners = MoexConfig.stickerShape != MoexConfig.STICKER_SHAPE_DEFAULT ? Screen.dp(Theme.getImageRadius()) : 0;
     resetStickerState();
     ImageFile imageFile = sticker != null && !sticker.isEmpty() ? sticker.getImage() : null;
     GifFile gifFile = sticker != null && !sticker.isEmpty() ? sticker.getPreviewAnimation() : null;

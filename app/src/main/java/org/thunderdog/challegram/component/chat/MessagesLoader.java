@@ -586,7 +586,9 @@ public class MessagesLoader implements Client.ResultHandler {
     Background.instance().post(() -> {
       List<TdApi.Message> messages = new ArrayList<>();
       LongSparseArray<TdApi.User> participants = new LongSparseArray<>();
-      boolean isGroupChat = fillPreviewMessages(manager.controller(), messages, participants);
+      boolean isGroupChat = manager.controller().inStickerAppearanceMode() ?
+        fillStickerAppearancePreview(manager.controller(), messages, participants) :
+        fillPreviewMessages(manager.controller(), messages, participants);
 
       manager.setDemoParticipants(participants, isGroupChat);
 
@@ -1032,6 +1034,27 @@ public class MessagesLoader implements Client.ResultHandler {
       return isGroupChat;
     }
 
+    return false;
+  }
+
+  private static boolean fillStickerAppearancePreview (TdlibDelegate context, List<TdApi.Message> out, LongSparseArray<TdApi.User> participants) {
+    String json = "{\"member\":" + JSONObject.quote(Lang.getString(R.string.json_1_name)) + ",\"_\":[{\"text\":" + JSONObject.quote(Lang.getString(R.string.StickerPreviewMessage)) + "},{\"sticker\":[512,512,\"AAQCABMktIENAAQ7jAMIc7zJ7Xd8AAIC\",\"CAADAgADQQIAAkf7CQw2YkvFWC1DowI\",867500685606780933],\"out\":1}]}";
+    try {
+      parsePreviewMessages(context, out, participants, json);
+    } catch (Throwable t) {
+      Log.e("Cannot build sticker appearance preview", t);
+      out.clear();
+      participants.clear();
+      return false;
+    }
+    TdApi.StickerSet stickerSet = context.tdlib().clientExecuteT(new TdApi.SearchStickerSet("shimejisimulation", false), 3000, false);
+    TdApi.Sticker sticker = stickerSet != null && stickerSet.stickers.length >= 5 ? stickerSet.stickers[stickerSet.stickers.length - 5] : null;
+    for (TdApi.Message message : out) {
+      message.interactionInfo = null;
+      if (sticker != null && message.content.getConstructor() == TdApi.MessageSticker.CONSTRUCTOR) {
+        message.content = new TdApi.MessageSticker(sticker, false);
+      }
+    }
     return false;
   }
 

@@ -613,6 +613,12 @@ public class MessagesController extends ViewController<MessagesController.Argume
           refreshWriteBarLayout();
         }
         break;
+      case MoexConfig.KEY_STICKER_SHAPE:
+      case MoexConfig.KEY_STICKER_SIZE:
+      case MoexConfig.KEY_STICKER_TIME_POSITION:
+      case MoexConfig.KEY_HIDE_STICKER_TIMESTAMP:
+        manager.rebuildLayouts();
+        break;
     }
   }
 
@@ -697,7 +703,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
   @Override
   protected View onCreateView (final Context context) {
-    if (!isInForceTouchMode()) {
+    if (!isInForceTouchMode() && !inStickerAppearanceMode()) {
       UI.setSoftInputMode(UI.getContext(context), Config.DEFAULT_WINDOW_PARAMS);
     }
 
@@ -819,7 +825,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     };
     bottomWrap.setId(R.id.msg_bottom);
     bottomWrap.setOrientation(LinearLayout.VERTICAL);
-    bottomWrap.setMinimumHeight(Screen.dp(49f));
+    bottomWrap.setMinimumHeight(inStickerAppearanceMode() ? 0 : Screen.dp(49f));
     bottomWrap.setLayoutParams(params);
 
     if (previewMode == PREVIEW_MODE_NONE && !isInForceTouchMode()) {
@@ -1490,6 +1496,10 @@ public class MessagesController extends ViewController<MessagesController.Argume
     if (previewMode == PREVIEW_MODE_WALLPAPER_OBJECT) {
       showBottomButton(BOTTOM_ACTION_APPLY_WALLPAPER, 0, false);
       bottomShadowView.setVisibility(View.GONE);
+    } else if (previewMode == PREVIEW_MODE_STICKER_APPEARANCE) {
+      bottomShadowView.setVisibility(View.GONE);
+      messagesView.setNestedScrollingEnabled(false);
+      messagesView.setOverScrollMode(View.OVER_SCROLL_NEVER);
     }
 
     // Setup
@@ -2386,6 +2396,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
   public static final int PREVIEW_MODE_EVENT_LOG = 3;
   public static final int PREVIEW_MODE_SEARCH = 4;
   public static final int PREVIEW_MODE_WALLPAPER_OBJECT = 5;
+  public static final int PREVIEW_MODE_STICKER_APPEARANCE = 6;
 
   @Override
   public boolean saveInstanceState (Bundle outState, String keyPrefix) {
@@ -2695,6 +2706,10 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
   public boolean inTextSizeMode () {
     return inPreviewMode && previewMode == PREVIEW_MODE_FONT_SIZE;
+  }
+
+  public boolean inStickerAppearanceMode () {
+    return inPreviewMode && previewMode == PREVIEW_MODE_STICKER_APPEARANCE;
   }
 
   private long linkedChatId;

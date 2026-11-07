@@ -167,6 +167,13 @@ public class EmojiMediaListController extends ViewController<EmojiLayout> implem
   public void onSettingsChanged (String key, Object newSettings, Object oldSettings) {
     if (key.equals(MoexConfig.KEY_INCREASE_RECENTS_COUNT)) {
       reloadRecentStickers();
+    } else if (key.equals(MoexConfig.KEY_STICKER_SHAPE)) {
+      if (stickersAdapter != null) {
+        stickersAdapter.notifyDataSetChanged();
+      }
+      if (trendingAdapter != null) {
+        trendingAdapter.notifyDataSetChanged();
+      }
     }
   }
 

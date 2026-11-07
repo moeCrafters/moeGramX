@@ -347,7 +347,9 @@ public class GifActor implements GifState.Callback, TGPlayerController.TrackChan
           resolution = Math.min(Screen.dp(40), 120);
           break;
         case GifFile.OptimizationMode.NONE:
-          resolution = Math.min(Screen.dp(TGMessageSticker.MAX_STICKER_SIZE), 384);
+          resolution = file.getRequestedSize() > Screen.dp(TGMessageSticker.MAX_STICKER_SIZE) ?
+            Math.min(file.getRequestedSize(), 512) :
+            Math.min(Screen.dp(TGMessageSticker.MAX_STICKER_SIZE), 384);
           break;
         default:
           throw new UnsupportedOperationException();

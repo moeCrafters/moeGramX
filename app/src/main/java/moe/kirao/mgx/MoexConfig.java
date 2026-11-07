@@ -15,6 +15,7 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import me.vkryl.core.MathUtils;
 import me.vkryl.core.reference.ReferenceList;
 import me.vkryl.leveldb.LevelDB;
 import moe.kirao.mgx.utils.SystemUtils;
@@ -34,7 +35,10 @@ public class MoexConfig {
   public static final String KEY_ENABLE_FEATURES_BUTTON = "enable_features_button";
   public static final String KEY_HIDE_PHONE_NUMBER = "hide_phone_number";
   public static final String KEY_DISABLE_SEND_AS_BUTTON = "disable_send_as_button";
-  public static final String KEY_ROUNDED_STICKERS = "rounded_stickers";
+  private static final String KEY_ROUNDED_STICKERS = "rounded_stickers";
+  public static final String KEY_STICKER_SHAPE = "sticker_shape";
+  public static final String KEY_STICKER_SIZE = "sticker_size";
+  public static final String KEY_STICKER_TIME_POSITION = "sticker_time_position";
   public static final String KEY_INCREASE_RECENTS_COUNT = "increase_recents_count";
   public static final String KEY_HIDE_MESSAGES_BADGE = "hide_messages_badge";
   public static final String KEY_CHANGE_SIZE_LIMIT = "change_size_limit";
@@ -79,6 +83,19 @@ public class MoexConfig {
   public static final int HEADER_TEXT_USERNAME = 2;
   public static final int HEADER_TEXT_NAME = 3;
 
+  public static final int STICKER_SHAPE_DEFAULT = 0;
+  public static final int STICKER_SHAPE_ROUNDED = 1;
+  public static final int STICKER_SHAPE_BUBBLE = 2;
+
+  public static final int STICKER_TIME_OVERLAY = 0;
+  public static final int STICKER_TIME_BELOW = 1;
+  public static final int STICKER_TIME_BESIDE = 2;
+
+  public static final int STICKER_SIZE_MIN = 90;
+  public static final int STICKER_SIZE_MAX = 250;
+  public static final int STICKER_SIZE_STEP = 20;
+  public static final int STICKER_SIZE_DEFAULT = 190;
+
   public static boolean disableCameraButton = instance().getBoolean(KEY_DISABLE_CAMERA_BUTTON, false);
   public static boolean disableRecordButton = instance().getBoolean(KEY_DISABLE_RECORD_BUTTON, false);
   public static boolean disableCommandsButton = instance().getBoolean(KEY_DISABLE_COMMANDS_BUTTON, false);
@@ -86,7 +103,9 @@ public class MoexConfig {
   public static boolean hideStickerTimestamp = instance().getBoolean(KEY_HIDE_STICKER_TIMESTAMP, false);
   public static boolean enableTestFeatures = instance().getBoolean(KEY_ENABLE_FEATURES_BUTTON, false);
   public static boolean hidePhoneNumber = instance().getBoolean(KEY_HIDE_PHONE_NUMBER, false);
-  public static boolean roundedStickers = instance().getBoolean(KEY_ROUNDED_STICKERS, false);
+  public static int stickerShape = instance().getInt(KEY_STICKER_SHAPE, instance().getBoolean(KEY_ROUNDED_STICKERS, false) ? STICKER_SHAPE_ROUNDED : STICKER_SHAPE_DEFAULT);
+  public static int stickerSize = MathUtils.clamp(instance().getInt(KEY_STICKER_SIZE, STICKER_SIZE_DEFAULT), STICKER_SIZE_MIN, STICKER_SIZE_MAX);
+  public static int stickerTimePosition = instance().getInt(KEY_STICKER_TIME_POSITION, STICKER_TIME_OVERLAY);
   public static boolean increaseRecents = instance().getBoolean(KEY_INCREASE_RECENTS_COUNT, false);
   public static boolean hideMessagesBadge = instance().getBoolean(KEY_HIDE_MESSAGES_BADGE, false);
   public static boolean rememberOptions = instance().getBoolean(KEY_REMEMBER_SEND_OPTIONS, false);
@@ -256,6 +275,7 @@ public class MoexConfig {
 
   public void toggleDisableStickerTimestamp () {
     putBoolean(KEY_HIDE_STICKER_TIMESTAMP, hideStickerTimestamp ^= true);
+    notifyClientListeners(KEY_HIDE_STICKER_TIMESTAMP, hideStickerTimestamp, !hideStickerTimestamp);
   }
 
   public void toggleEnableFeaturesButton () {
@@ -272,8 +292,37 @@ public class MoexConfig {
     notifyClientListeners(KEY_DISABLE_SEND_AS_BUTTON, disableSendAsButton, !disableSendAsButton);
   }
 
-  public void toggleRoundedStickers () {
-    putBoolean(KEY_ROUNDED_STICKERS, roundedStickers ^= true);
+  public void setStickerShape (int shape) {
+    if (stickerShape != shape) {
+      stickerShape = shape;
+      remove(KEY_ROUNDED_STICKERS);
+      putInt(KEY_STICKER_SHAPE, shape);
+      notifyClientListeners(KEY_STICKER_SHAPE, null, null);
+    }
+  }
+
+  public void setStickerSize (int size) {
+    if (stickerSize != size) {
+      stickerSize = size;
+      if (size == STICKER_SIZE_DEFAULT) {
+        remove(KEY_STICKER_SIZE);
+      } else {
+        putInt(KEY_STICKER_SIZE, size);
+      }
+      notifyClientListeners(KEY_STICKER_SIZE, null, null);
+    }
+  }
+
+  public void setStickerTimePosition (int position) {
+    if (stickerTimePosition != position) {
+      stickerTimePosition = position;
+      if (position == STICKER_TIME_OVERLAY) {
+        remove(KEY_STICKER_TIME_POSITION);
+      } else {
+        putInt(KEY_STICKER_TIME_POSITION, position);
+      }
+      notifyClientListeners(KEY_STICKER_TIME_POSITION, null, null);
+    }
   }
 
   public void toggleIncreaseRecents () {
