@@ -626,13 +626,10 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
 
   // Value Generators
 
-  private String genTime () {
-    if (isEventLog()) {
-      return Lang.getRelativeTimestampShort(msg.date, TimeUnit.SECONDS);
-    } else if (isSponsoredMessage()) {
-      return Lang.getString(sponsoredMessage.isRecommended ? R.string.RecommendedSign : R.string.SponsoredSign);
+  private @Nullable String getTimeSignature () {
+    if (isEventLog() || isSponsoredMessage()) {
+      return null;
     }
-    StringBuilder b = new StringBuilder();
     String signature;
     if (isChannel() && !StringUtils.isEmpty(msg.authorSignature)) {
       signature = msg.authorSignature;
@@ -651,11 +648,25 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     } else {
       signature = null;
     }
+    return StringUtils.isEmpty(signature) ? null : Strings.limit(signature, 18);
+  }
+
+  private String genTime () {
+    return genTime(getTimeSignature());
+  }
+
+  private String genTime (@Nullable CharSequence signature) {
+    if (isEventLog()) {
+      return Lang.getRelativeTimestampShort(msg.date, TimeUnit.SECONDS);
+    } else if (isSponsoredMessage()) {
+      return Lang.getString(sponsoredMessage.isRecommended ? R.string.RecommendedSign : R.string.SponsoredSign);
+    }
+    StringBuilder b = new StringBuilder();
     if (!StringUtils.isEmpty(signature)) {
       if (Fonts.isLtrCharSupported()) {
         b.append(Strings.LTR_CHAR);
       }
-      b.append(Strings.limit(signature, 18));
+      b.append(signature);
       if (Fonts.isLtrCharSupported()) {
         b.append(Strings.LTR_CHAR);
       }
@@ -1358,6 +1369,9 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     if ((flags & FLAG_LAYOUT_BUILT) != 0) {
       updateContentPositions(true);
       buildContent(pContentMaxWidth);
+      if (useBubbles()) {
+        layoutBubbleTime();
+      }
       buildBubble(false);
       int oldHeight = height;
       height = computeHeight();
@@ -3389,7 +3403,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
 
     if (useBubbles()) {
       // time part
-      pTimeWidth = (int) U.measureText(time, mTimeBubble());
+      layoutBubbleTime();
 
       // header part
       int maxWidth = (allowMessageHorizontalExtend() ? pRealContentMaxWidth : getContentWidth()) + getBubblePaddingRight() + getBubblePaddingRight() - (xBubblePadding + xBubblePaddingSmall) * 2;
@@ -3716,6 +3730,22 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
   }
 
   private int bubbleTimePartWidth;
+
+  private void layoutBubbleTime () {
+    String signature = getTimeSignature();
+    if (signature != null) {
+      time = genTime(signature);
+      if (useBubble()) {
+        pTimeWidth = (int) U.measureText(time, mTimeBubble());
+        int maxWidth = (allowBubbleHorizontalExtend() ? pRealContentMaxWidth : computeBubbleWidth()) + getBubblePaddingLeft() + getBubblePaddingRight() - Screen.dp(11f) - xBubblePadding - xBubblePaddingSmall;
+        int overflow = computeBubbleTimePartWidth(false, true) - maxWidth;
+        if (overflow > 0) {
+          time = genTime(TextUtils.ellipsize(signature, mTimeBubble(), U.measureText(signature, mTimeBubble()) - overflow, TextUtils.TruncateAt.END));
+        }
+      }
+    }
+    pTimeWidth = (int) U.measureText(time, mTimeBubble());
+  }
 
   protected final int getBubbleTimePartWidth () {
     return useBubbles() && useBubbleTime() ? bubbleTimePartWidth : 0;

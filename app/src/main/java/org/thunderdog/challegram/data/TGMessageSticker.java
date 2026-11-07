@@ -617,7 +617,7 @@ public class TGMessageSticker extends TGMessage implements AnimatedEmojiListener
 
   @Override
   protected int getAbsolutelyRealRightContentEdge (View view, int timePartWidth) {
-    if (msg.forwardInfo != null) {
+    if (useForward()) {
       return super.getAbsolutelyRealRightContentEdge(view, timePartWidth);
     } else {
       int left = findStickerLeft();
