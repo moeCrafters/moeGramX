@@ -907,7 +907,7 @@ public class SettingsController extends ViewController<Void> implements
   public boolean onLongClick (View v) {
     final int viewId = v.getId();
     if (viewId == R.id.btn_build) {
-      showBuildOptions(true);
+      showBuildOptions(true, Tdlib.TesterLevel.TESTER);
       return true;
     }
     return false;
@@ -1469,10 +1469,10 @@ public class SettingsController extends ViewController<Void> implements
       showSuggestionPopup(v, (TdApi.SuggestedAction) listItem.getData());
     } else if (viewId == R.id.btn_build) {
       if (Settings.instance().hasLogsEnabled()) {
-        showBuildOptions(true);
+        showBuildOptions(true, Tdlib.TesterLevel.NONE);
       } else {
         tdlib.getTesterLevel(testerLevel -> runOnUiThreadOptional(() ->
-          showBuildOptions(testerLevel >= Tdlib.TesterLevel.TESTER)
+          showBuildOptions(testerLevel >= Tdlib.TesterLevel.TESTER, Tdlib.TesterLevel.NONE)
         ));
       }
     }
@@ -1620,7 +1620,7 @@ public class SettingsController extends ViewController<Void> implements
     tdlib.send(new TdApi.HideSuggestedAction(suggestedAction), tdlib.typedOkHandler());
   }
 
-  private void showBuildOptions (boolean allowDebug) {
+  private void showBuildOptions (boolean allowDebug, int minTesterLevel) {
     final int size = allowDebug ? 3 : 2;
     IntList ids = new IntList(size);
     IntList icons = new IntList(size);
@@ -1676,14 +1676,16 @@ public class SettingsController extends ViewController<Void> implements
         c.setArguments(new SettingsBugController.Args(SettingsBugController.Section.PUSH));
         navigateTo(c);
       } else if (id == R.id.btn_build) {
-        navigateTo(new SettingsBugController(context, tdlib));
+        SettingsBugController c = new SettingsBugController(context, tdlib);
+        c.setArguments(new SettingsBugController.Args(SettingsBugController.Section.MAIN).setTesterLevel(minTesterLevel));
+        navigateTo(c);
       } else if (id == R.id.btn_tdlib || id == R.id.btn_experiment) {
         boolean isTdlib = id == R.id.btn_tdlib;
         tdlib.getTesterLevel(level -> runOnUiThreadOptional(() -> {
           if (isTdlib) {
-            openTdlibLogs(level, null);
+            openTdlibLogs(Math.max(level, minTesterLevel), null);
           } else {
-            openExperimentalSettings(level);
+            openExperimentalSettings(Math.max(level, minTesterLevel));
           }
         }));
       }

@@ -23,8 +23,6 @@
   <string name="DisableStickerTimestamp">Hide time on stickers</string>
   <string name="DrawerOptions">Drawer appearance</string>
   <string name="hidePhoneNumber">Hide phone number</string>
-  <string name="EnableFeatures">Allow debug options</string>
-  <string name="FeaturesButtonInfo">Show experimental features such as testing DC switch or a feature toggles button in various scenarios</string>
   <string name="ExperimentalOptions">Experimental options</string>
   <string name="PhoneHidden">Phone hidden</string>
   <string name="showIdProfile">Show User ID in profiles</string>
@@ -148,4 +146,6 @@
   <string name="StickerPreviewMessage">I can eat glass and it doesn\'t hurt me.</string>
   <string name="SendCrashReports">Send crash reports</string>
   <string name="SendCrashReportsInfo">Send an anonymous report when moeGramX crashes, so issues get fixed sooner and the app becomes more stable. Reports contain only technical details such as the error, app version and device model. They never include your messages, contacts or account data, and contain no analytics.</string>
+  <string name="AllowTestDcLogin">Allow test DC login</string>
+  <string name="AllowTestDcLoginInfo" formatted="true">Long press **Add Account** in the side menu to sign in on the Telegram test server.</string>
 </resources>

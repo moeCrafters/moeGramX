@@ -1011,7 +1011,7 @@ public class SettingsBugController extends RecyclerViewController<SettingsBugCon
 
           if (crash == null) {
             tdlib.getTesterLevel(level -> {
-              this.testerLevel = level;
+              this.testerLevel = Math.max(testerLevel, level);
               tdlib.uiExecute(() -> {
                 if (!isDestroyed()) {
                   int i = adapter.indexOfViewById(R.id.btn_pushService);
@@ -1020,12 +1020,12 @@ public class SettingsBugController extends RecyclerViewController<SettingsBugCon
                   }
                   if (i == -1)
                     return;
-                  if (level > Tdlib.TesterLevel.NONE) {
+                  if (testerLevel > Tdlib.TesterLevel.NONE) {
                     adapter.getItems().add(i + 1, new ListItem(ListItem.TYPE_SEPARATOR_FULL));
                     adapter.getItems().add(i + 2, new ListItem(ListItem.TYPE_SETTING, R.id.btn_testingUtils, 0, R.string.TestMode, false));
                     adapter.notifyItemRangeInserted(i + 1, 2);
                     i += 2;
-                    if (level <= Tdlib.TesterLevel.READER) {
+                    if (testerLevel <= Tdlib.TesterLevel.READER) {
                       adapter.addItem(i + 2, new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, Strings.buildMarkdown(this, "To unlock more Testing Utilities you have to be a member of @tgandroidtests.", null), false));
                     }
                   } else {

@@ -19,8 +19,6 @@
   <string name="RoundedStickers">Закругление стикеров</string>
   <string name="DrawerOptions">Настройки бокового меню</string>
   <string name="hidePhoneNumber">Скрыть номер телефона</string>
-  <string name="EnableFeatures">Разрешить тестовые опции</string>
-  <string name="FeaturesButtonInfo">Показать экспериментальные функции, такие как тестовый DC, переключатель временных настроек и другое</string>
   <string name="ExperimentalOptions">Нестабильные настройки</string>
   <string name="PhoneHidden">Телефон скрыт</string>
   <string name="showIdProfile">Показывать ID в профиле</string>

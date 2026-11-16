@@ -19,8 +19,6 @@
   <string name="RoundedStickers">Yuvarlak çıkartmalar</string>
   <string name="DrawerOptions">Drawer seçenekleri</string>
   <string name="hidePhoneNumber">Telefon numarasını gizle</string>
-  <string name="EnableFeatures">Hata ayıklama özelliklerine izin ver</string>
-  <string name="FeaturesButtonInfo">Test sunucularına geçme ya da özellik açma/kapatma tuşları gibi deneysel seçenekleri göster</string>
   <string name="ExperimentalOptions">Deneysel Seçenekler</string>
   <string name="PhoneHidden">Telefon gizlendi</string>
   <string name="showIdProfile">Profilde ID Göster</string>

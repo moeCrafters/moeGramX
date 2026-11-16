@@ -99,8 +99,8 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
     } else if (viewId == R.id.btn_hidePhone) {
       MoexConfig.instance().toggleHidePhoneNumber();
       adapter.updateValuedSettingById(viewId);
-    } else if (viewId == R.id.btn_enableFeaturesButton) {
-      MoexConfig.instance().toggleEnableFeaturesButton();
+    } else if (viewId == R.id.btn_allowTestDcLogin) {
+      MoexConfig.instance().toggleAllowTestDcLogin();
       adapter.updateValuedSettingById(viewId);
     } else if (viewId == R.id.btn_showIdProfile) {
       Settings.instance().setExperimentEnabled(Settings.EXPERIMENT_FLAG_SHOW_PEER_IDS, adapter.toggleView(v));
@@ -367,8 +367,8 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
           view.setData(R.string.moexGithub);
         } else if (itemId == R.id.btn_hidePhone) {
           view.getToggler().setRadioEnabled(MoexConfig.hidePhoneNumber, isUpdate);
-        } else if (itemId == R.id.btn_enableFeaturesButton) {
-          view.getToggler().setRadioEnabled(MoexConfig.enableTestFeatures, isUpdate);
+        } else if (itemId == R.id.btn_allowTestDcLogin) {
+          view.getToggler().setRadioEnabled(MoexConfig.allowTestDcLogin, isUpdate);
         } else if (itemId == R.id.btn_showIdProfile) {
           view.getToggler().setRadioEnabled(Settings.instance().isExperimentEnabled(Settings.EXPERIMENT_FLAG_SHOW_PEER_IDS), isUpdate);
         } else if (itemId == R.id.btn_hideMessagesBadge) {
@@ -605,8 +605,9 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
         items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
         items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, Lang.getMarkdownString(this, R.string.changeSizeLimitInfo), false));
         items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
-        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_enableFeaturesButton, 0, R.string.EnableFeatures));
+        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_allowTestDcLogin, 0, R.string.AllowTestDcLogin));
         items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
+        items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, Lang.getMarkdownString(this, R.string.AllowTestDcLoginInfo), false));
         break;
       default:
         items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, R.string.MoexAbout));

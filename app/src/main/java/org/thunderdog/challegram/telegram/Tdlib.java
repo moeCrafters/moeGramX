@@ -5119,10 +5119,6 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
       callback.runWithInt(TesterLevel.DEVELOPER);
       return;
     }
-    if (MoexConfig.enableTestFeatures) {
-      callback.runWithInt(TesterLevel.MIN_LEVEL_FOR_DEBUG_DC);
-      return;
-    }
 
     ArrayList<Pair<Long, Integer>> pairs = new ArrayList<>() {{
       add(new Pair<>(ADMIN_CHAT_ID, TesterLevel.ADMIN));

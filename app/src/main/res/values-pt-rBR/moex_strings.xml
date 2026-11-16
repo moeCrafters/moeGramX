@@ -19,8 +19,6 @@
   <string name="RoundedStickers">Stickers arredondados</string>
   <string name="DrawerOptions">Opções do menu lateral</string>
   <string name="hidePhoneNumber">Ocultar número do telefone</string>
-  <string name="EnableFeatures">Permitir opções de depuração</string>
-  <string name="FeaturesButtonInfo">Mostrar recursos experimentais como testar o DC ou um botão de recurso em vários cenários</string>
   <string name="ExperimentalOptions">Opções experimentais</string>
   <string name="PhoneHidden">Telefone oculto</string>
   <string name="showIdProfile">Mostrar o ID do usuário nos perfis</string>

@@ -19,8 +19,6 @@
   <string name="RoundedStickers">Stickers redondeados</string>
   <string name="DrawerOptions">Opciones del cajón</string>
   <string name="hidePhoneNumber">Ocultar número de teléfono</string>
-  <string name="EnableFeatures">Permitir debug opciones</string>
-  <string name="FeaturesButtonInfo">Mostrar funciones experimentales como pruebas de DC interruptor o un botón de interruptores de opciones en diversos escenarios</string>
   <string name="ExperimentalOptions">Opciones experimentales</string>
   <string name="PhoneHidden">Número oculto</string>
   <string name="showIdProfile">Mostrar ID de usuario en perfiles</string>

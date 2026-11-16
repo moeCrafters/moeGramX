@@ -18,8 +18,6 @@
   <string name="RoundedStickers">Zaokrąglone naklejki</string>
   <string name="DrawerOptions">Ustawienia menu głównego</string>
   <string name="hidePhoneNumber">Ukryj numer telefonu</string>
-  <string name="EnableFeatures">Włącz przełączniki funkcji</string>
-  <string name="FeaturesButtonInfo">Pokaż przycisk ustawień eksperymentalnych w menu głównym</string>
   <string name="ExperimentalOptions">Ustawienia eksperymentalne</string>
   <string name="PhoneHidden">Telefon ukryty</string>
   <string name="showIdProfile">Pokaż ID użytkowników w profilach</string>

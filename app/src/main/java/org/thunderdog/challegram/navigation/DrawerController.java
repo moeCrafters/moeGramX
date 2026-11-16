@@ -305,7 +305,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
       items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
       items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_reportBug, R.drawable.baseline_bug_report_24, Test.CLICK_NAME, false));
     }
-    if (MoexConfig.enableTestFeatures || BuildConfig.EXPERIMENTAL) {
+    if (BuildConfig.EXPERIMENTAL) {
       items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
       items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_featureToggles, R.drawable.outline_toggle_on_24, "Feature Toggles", false));
     }
@@ -816,11 +816,15 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
     final int itemId = item.getId();
     if (itemId != R.id.account) {
       if (itemId == R.id.btn_addAccount) {
-        context.currentTdlib().getTesterLevel(level -> {
-          if (Config.ALLOW_DEBUG_DC || level >= Tdlib.TesterLevel.MIN_LEVEL_FOR_DEBUG_DC || MoexConfig.enableTestFeatures) {
-            context.currentTdlib().ui().addAccount(context, true, true);
-          }
-        });
+        if (Config.ALLOW_DEBUG_DC || MoexConfig.allowTestDcLogin) {
+          context.currentTdlib().ui().addAccount(context, true, true);
+        } else {
+          context.currentTdlib().getTesterLevel(level -> {
+            if (level >= Tdlib.TesterLevel.MIN_LEVEL_FOR_DEBUG_DC) {
+              context.currentTdlib().ui().addAccount(context, true, true);
+            }
+          });
+        }
       }
       return false;
     }

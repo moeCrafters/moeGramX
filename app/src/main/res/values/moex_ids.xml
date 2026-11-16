@@ -15,7 +15,7 @@
   <item name="btn_disableStickerTimestamp" type="id" />
   <item name="btn_chatId" type="id" />
   <item name="btn_hidePhone" type="id" />
-  <item name="btn_enableFeaturesButton" type="id" />
+  <item name="btn_allowTestDcLogin" type="id" />
   <item name="btn_showIdProfile" type="id" />
   <item name="btn_disableSendAsButton" type="id" />
   <item name="btn_roundedStickers" type="id" />

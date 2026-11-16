@@ -34,7 +34,7 @@ public class MoexConfig {
   public static final String KEY_DISABLE_RECORD_BUTTON = "disable_record_button";
   public static final String KEY_DISABLE_COMMANDS_BUTTON = "disable_commands_button";
   public static final String KEY_HIDE_STICKER_TIMESTAMP = "hide_sticker_timestamp";
-  public static final String KEY_ENABLE_FEATURES_BUTTON = "enable_features_button";
+  public static final String KEY_ALLOW_TEST_DC_LOGIN = "enable_features_button";
   public static final String KEY_HIDE_PHONE_NUMBER = "hide_phone_number";
   public static final String KEY_DISABLE_SEND_AS_BUTTON = "disable_send_as_button";
   private static final String KEY_ROUNDED_STICKERS = "rounded_stickers";
@@ -103,7 +103,7 @@ public class MoexConfig {
   public static boolean disableCommandsButton = instance().getBoolean(KEY_DISABLE_COMMANDS_BUTTON, false);
   public static boolean disableSendAsButton = instance().getBoolean(KEY_DISABLE_SEND_AS_BUTTON, false);
   public static boolean hideStickerTimestamp = instance().getBoolean(KEY_HIDE_STICKER_TIMESTAMP, false);
-  public static boolean enableTestFeatures = instance().getBoolean(KEY_ENABLE_FEATURES_BUTTON, false);
+  public static boolean allowTestDcLogin = instance().getBoolean(KEY_ALLOW_TEST_DC_LOGIN, false);
   public static boolean hidePhoneNumber = instance().getBoolean(KEY_HIDE_PHONE_NUMBER, false);
   public static int stickerShape = instance().getInt(KEY_STICKER_SHAPE, instance().getBoolean(KEY_ROUNDED_STICKERS, false) ? STICKER_SHAPE_ROUNDED : STICKER_SHAPE_DEFAULT);
   public static int stickerSize = MathUtils.clamp(instance().getInt(KEY_STICKER_SIZE, STICKER_SIZE_DEFAULT), STICKER_SIZE_MIN, STICKER_SIZE_MAX);
@@ -280,8 +280,8 @@ public class MoexConfig {
     notifyClientListeners(KEY_HIDE_STICKER_TIMESTAMP, hideStickerTimestamp, !hideStickerTimestamp);
   }
 
-  public void toggleEnableFeaturesButton () {
-    putBoolean(KEY_ENABLE_FEATURES_BUTTON, enableTestFeatures ^= true);
+  public void toggleAllowTestDcLogin () {
+    putBoolean(KEY_ALLOW_TEST_DC_LOGIN, allowTestDcLogin ^= true);
   }
 
   public void toggleHidePhoneNumber () {

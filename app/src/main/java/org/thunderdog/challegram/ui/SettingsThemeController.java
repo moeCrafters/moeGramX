@@ -674,7 +674,7 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
       items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
 
       tdlib.getTesterLevel(testerLevel -> runOnUiThreadOptional(() -> {
-        boolean needBatman = testerLevel >= Tdlib.TesterLevel.MIN_LEVEL_FOR_BATMAN_EFFECT || Settings.instance().getNewSetting(Settings.SETTING_FLAG_BATMAN_POLL_TRANSITIONS);
+        boolean needBatman = true;
         int index = adapter.indexOfViewById(R.id.btn_secret_batmanTransitions);
         boolean hasBatman = index != -1;
         if (needBatman != hasBatman) {

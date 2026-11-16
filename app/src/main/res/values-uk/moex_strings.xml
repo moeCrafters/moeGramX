@@ -19,8 +19,6 @@
   <string name="RoundedStickers">Закруглені стікери</string>
   <string name="DrawerOptions">Зовнішній вигляд меню</string>
   <string name="hidePhoneNumber">Сховати мій номер телефону</string>
-  <string name="EnableFeatures">Показати тестові налаштування</string>
-  <string name="FeaturesButtonInfo">Показувати кнопку експериментальних налаштувань в шторці</string>
   <string name="ExperimentalOptions">Експериментальні налаштування</string>
   <string name="PhoneHidden">Номер телефону приховано</string>
   <string name="showIdProfile">Відображати ID користувача в профілях</string>

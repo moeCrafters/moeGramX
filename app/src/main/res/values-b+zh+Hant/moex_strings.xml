@@ -19,8 +19,6 @@
   <string name="RoundedStickers">圓形貼圖</string>
   <string name="DrawerOptions">側邊欄外觀</string>
   <string name="hidePhoneNumber">隱藏手機號碼</string>
-  <string name="EnableFeatures">允許偵錯選項</string>
-  <string name="FeaturesButtonInfo">在各種情境下顯示實驗性功能，例如測試 DC 切換或功能開關按鈕</string>
   <string name="ExperimentalOptions">實驗性選項</string>
   <string name="PhoneHidden">已隱藏手機號碼</string>
   <string name="showIdProfile">在個人資料中顯示使用者識別碼</string>
