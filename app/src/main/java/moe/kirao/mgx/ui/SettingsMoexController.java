@@ -130,9 +130,6 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
       showStickerShapeOptions();
     } else if (viewId == R.id.btn_stickerTimePosition) {
       showStickerTimePositionOptions();
-    } else if (viewId == R.id.btn_IncreaseRecents) {
-      MoexConfig.instance().toggleIncreaseRecents();
-      adapter.updateValuedSettingById(viewId);
     } else if (viewId == R.id.btn_rememberOptions) {
       MoexConfig.instance().toggleRememberSendOptions();
       adapter.updateValuedSettingById(viewId);
@@ -463,8 +460,6 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
           view.setData(MoexConfig.hideStickerTimestamp ? R.string.Off :
             MoexConfig.stickerTimePosition == MoexConfig.STICKER_TIME_BELOW ? R.string.StickerTimeBelow :
             MoexConfig.stickerTimePosition == MoexConfig.STICKER_TIME_BESIDE ? R.string.StickerTimeBeside : R.string.Default);
-        } else if (itemId == R.id.btn_IncreaseRecents) {
-          view.getToggler().setRadioEnabled(MoexConfig.increaseRecents, isUpdate);
         } else if (itemId == R.id.btn_rememberOptions) {
           view.getToggler().setRadioEnabled(MoexConfig.rememberOptions, isUpdate);
         } else if (itemId == R.id.btn_typingInstead) {
@@ -567,8 +562,6 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
         items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_stickerShape, 0, R.string.StickerShape));
         items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
         items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_stickerTimePosition, 0, R.string.StickerTimePosition));
-        items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_IncreaseRecents, 0, R.string.IncreaseRecents));
         items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
         if (!tdlib.settings().useBubbles()) {
           items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, R.string.StickerTimeBubblesOnly));

@@ -161,13 +161,10 @@ public class EmojiMediaListController extends ViewController<EmojiLayout> implem
   private MediaStickersAdapter trendingAdapter;
   private MediaGifsAdapter gifsAdapter;
   private RecyclerView gifsView;
-  private final int stickersCount = MoexConfig.increaseRecents ? 20 : 10;
 
   @Override
   public void onSettingsChanged (String key, Object newSettings, Object oldSettings) {
-    if (key.equals(MoexConfig.KEY_INCREASE_RECENTS_COUNT)) {
-      reloadRecentStickers();
-    } else if (key.equals(MoexConfig.KEY_STICKER_SHAPE)) {
+    if (key.equals(MoexConfig.KEY_STICKER_SHAPE)) {
       if (stickersAdapter != null) {
         stickersAdapter.notifyDataSetChanged();
       }
@@ -199,7 +196,7 @@ public class EmojiMediaListController extends ViewController<EmojiLayout> implem
           }
           stickersAdapter.addRange(endIndex, stickers);
         } else {
-          recentSet.setSize(stickersCount);
+          recentSet.setSize(Config.DEFAULT_SHOW_RECENT_STICKERS_COUNT);
           stickersAdapter.removeRange(recentSet.getEndIndex(), endIndex - recentSet.getEndIndex());
           shiftStickerSets(existingIndex, recentSet.getStartIndex());
         }
@@ -893,13 +890,13 @@ public class EmojiMediaListController extends ViewController<EmojiLayout> implem
     int visibleRecentCount = recentStickers != null ? Math.min(
       totalRecentCount,
       !needExpandRecentStickers() ?
-        Math.min(totalRecentCount, stickersCount) :
+        Math.min(totalRecentCount, Config.DEFAULT_SHOW_RECENT_STICKERS_COUNT) :
         totalRecentCount
     ) : 0;
 
     boolean haveFavorites = findFavoriteStickerSet() != -1;
 
-    allowCollapseRecent = totalRecentCount > stickersCount;
+    allowCollapseRecent = totalRecentCount > Config.DEFAULT_SHOW_RECENT_STICKERS_COUNT;
     showRecentTitle = haveRecentStickers && (
       Config.FORCE_SHOW_RECENTS_STICKERS_TITLE ||
         allowCollapseRecent ||
@@ -984,9 +981,9 @@ public class EmojiMediaListController extends ViewController<EmojiLayout> implem
       TGStickerSetInfo recentSet = stickersController.stickerSets.get(recentStickerSetIndex);
       setShowRecentTitle(
         Config.FORCE_SHOW_RECENTS_STICKERS_TITLE ||
-        recentSet.getFullSize() > stickersCount ||
+        recentSet.getFullSize() > Config.DEFAULT_SHOW_RECENT_STICKERS_COUNT ||
         (favoriteStickers != null && favoriteStickers.length > 0),
-        recentSet.getFullSize() > stickersCount
+        recentSet.getFullSize() > Config.DEFAULT_SHOW_RECENT_STICKERS_COUNT
       );
     }
 
@@ -1345,12 +1342,12 @@ public class EmojiMediaListController extends ViewController<EmojiLayout> implem
 
             showRecentTitle = totalRecentCount > 0 && (
               Config.FORCE_SHOW_RECENTS_STICKERS_TITLE ||
-              totalRecentCount > stickersCount ||
+              totalRecentCount > Config.DEFAULT_SHOW_RECENT_STICKERS_COUNT ||
               favoriteStickers.length > 0
             );
-            allowCollapseRecents = totalRecentCount > stickersCount;
+            allowCollapseRecents = totalRecentCount > Config.DEFAULT_SHOW_RECENT_STICKERS_COUNT;
             int visibleRecentCount = allowCollapseRecents && !needExpandRecentStickers() ?
-              stickersCount :
+              Config.DEFAULT_SHOW_RECENT_STICKERS_COUNT :
               totalRecentCount;
 
             if (totalRecentCount > 0) {

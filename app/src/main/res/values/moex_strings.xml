@@ -32,7 +32,6 @@
   <string name="MoexAbout">About</string>
   <string name="MoexAboutText" formatted="true">**moeGramX** — is a cute features rich a bit experimental client based on the official sources and TDlib. Feel free to suggest some features, report problems or just chat in our Discuss group!</string>
   <string name="HideCameraButtonInfo">Hide camera button option also adds a camera button to the buttom of the attach menu</string>
-  <string name="IncreaseRecents">Increase recent stickers</string>
   <string name="hideMessagesBadge">Hide unread messages badge</string>
   <string name="moexChannel" translatable="false">\@moeGramX</string>
   <string name="moexChat" translatable="false">\@moe_chat</string>

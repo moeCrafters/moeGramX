@@ -39,7 +39,6 @@ public class MoexConfig {
   public static final String KEY_STICKER_SHAPE = "sticker_shape";
   public static final String KEY_STICKER_SIZE = "sticker_size";
   public static final String KEY_STICKER_TIME_POSITION = "sticker_time_position";
-  public static final String KEY_INCREASE_RECENTS_COUNT = "increase_recents_count";
   public static final String KEY_HIDE_MESSAGES_BADGE = "hide_messages_badge";
   public static final String KEY_CHANGE_SIZE_LIMIT = "change_size_limit";
   public static final String KEY_REMEMBER_SEND_OPTIONS = "remember_send_options";
@@ -106,7 +105,6 @@ public class MoexConfig {
   public static int stickerShape = instance().getInt(KEY_STICKER_SHAPE, instance().getBoolean(KEY_ROUNDED_STICKERS, false) ? STICKER_SHAPE_ROUNDED : STICKER_SHAPE_DEFAULT);
   public static int stickerSize = MathUtils.clamp(instance().getInt(KEY_STICKER_SIZE, STICKER_SIZE_DEFAULT), STICKER_SIZE_MIN, STICKER_SIZE_MAX);
   public static int stickerTimePosition = instance().getInt(KEY_STICKER_TIME_POSITION, STICKER_TIME_OVERLAY);
-  public static boolean increaseRecents = instance().getBoolean(KEY_INCREASE_RECENTS_COUNT, false);
   public static boolean hideMessagesBadge = instance().getBoolean(KEY_HIDE_MESSAGES_BADGE, false);
   public static boolean rememberOptions = instance().getBoolean(KEY_REMEMBER_SEND_OPTIONS, false);
   public static boolean squareAvatar = instance().getBoolean(KEY_SQUARE_AVATAR, false);
@@ -323,11 +321,6 @@ public class MoexConfig {
       }
       notifyClientListeners(KEY_STICKER_TIME_POSITION, null, null);
     }
-  }
-
-  public void toggleIncreaseRecents () {
-    notifyClientListeners(KEY_INCREASE_RECENTS_COUNT, !increaseRecents, increaseRecents);
-    putBoolean(KEY_INCREASE_RECENTS_COUNT, increaseRecents ^= true);
   }
 
   public void toggleHideMessagesBadge () {
