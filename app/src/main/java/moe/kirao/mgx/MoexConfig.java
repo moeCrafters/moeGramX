@@ -6,6 +6,8 @@ import android.os.SystemClock;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.google.firebase.crashlytics.FirebaseCrashlytics;
+
 import org.drinkmore.Tracer;
 import org.thunderdog.challegram.Log;
 import org.thunderdog.challegram.unsorted.AppContext;
@@ -61,6 +63,7 @@ public class MoexConfig {
   public static final String KEY_AUTO_PAUSE_MEDIA_TYPES = "auto_pause_media_types";
   public static final String KEY_AUTO_PAUSE_RESUME = "auto_pause_resume_system_playback";
   public static final String KEY_HEADER_AVATAR = "header_avatar";
+  public static final String KEY_CRASH_REPORTS = "crash_reports";
   public static final String KEY_KEEP_ALIVE_SERVICE = "keep_alive_service";
   private static final String KEY_KEEP_ALIVE_SERVICE_STARTED = "keep_alive_service_started";
 
@@ -119,6 +122,7 @@ public class MoexConfig {
   public static boolean disableProxyOnVpn = instance().getBoolean(KEY_DISABLE_PROXY_ON_VPN, false);
   public static boolean autoPauseResumeSystemPlayback = instance().getBoolean(KEY_AUTO_PAUSE_RESUME, false);
   public static boolean headerAvatar = instance().getBoolean(KEY_HEADER_AVATAR, false);
+  public static boolean crashReports = instance().getBoolean(KEY_CRASH_REPORTS, true);
 
   private MoexConfig () {
     File configDir = new File(AppContext.get().getFilesDir(), "moexconf");
@@ -478,5 +482,13 @@ public class MoexConfig {
   public void toggleHeaderAvatar () {
     putBoolean(KEY_HEADER_AVATAR, headerAvatar ^= true);
     notifyClientListeners(KEY_HEADER_AVATAR, headerAvatar, !headerAvatar);
+  }
+
+  public void toggleCrashReports () {
+    putBoolean(KEY_CRASH_REPORTS, crashReports ^= true);
+    if (crashReports) {
+      FirebaseCrashlytics.getInstance().deleteUnsentReports();
+    }
+    FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(crashReports);
   }
 }

@@ -101,4 +101,5 @@
   <item name="btn_stickerTimeOverlay" type="id" />
   <item name="btn_stickerTimeBelow" type="id" />
   <item name="btn_stickerTimeBeside" type="id" />
+  <item name="btn_crashReports" type="id" />
 </resources>

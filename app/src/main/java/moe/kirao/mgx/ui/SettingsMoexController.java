@@ -5,6 +5,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Toast;
 
+import org.thunderdog.challegram.BuildConfig;
 import org.thunderdog.challegram.R;
 import org.thunderdog.challegram.U;
 import org.thunderdog.challegram.component.base.SettingView;
@@ -148,6 +149,9 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
       handleSettingClick(v, adapter);
     } else if (viewId == R.id.btn_headerAvatar) {
       MoexConfig.instance().toggleHeaderAvatar();
+      adapter.updateValuedSettingById(viewId);
+    } else if (viewId == R.id.btn_crashReports) {
+      MoexConfig.instance().toggleCrashReports();
       adapter.updateValuedSettingById(viewId);
     }
   }
@@ -484,6 +488,8 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
           }
         } else if (itemId == R.id.btn_headerAvatar) {
           view.getToggler().setRadioEnabled(MoexConfig.headerAvatar, isUpdate);
+        } else if (itemId == R.id.btn_crashReports) {
+          view.getToggler().setRadioEnabled(MoexConfig.crashReports, isUpdate);
         }
       }
     };
@@ -586,6 +592,13 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
         items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, R.string.AutoPauseMediaHint));
         break;
       case CATEGORY_MISC:
+        if (!BuildConfig.EXPERIMENTAL) {
+          items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
+          items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_crashReports, 0, R.string.SendCrashReports));
+          items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
+          items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, R.string.SendCrashReportsInfo));
+        }
+
         items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, R.string.ExperimentalOptions));
         items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
         items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_changeSizeLimit, 0, R.string.changeSizeLimit));

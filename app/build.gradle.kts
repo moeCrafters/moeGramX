@@ -1200,6 +1200,12 @@ dependencies {
     exclude(group = "com.google.firebase", module = "firebase-analytics")
     exclude(group = "com.google.firebase", module = "firebase-measurement-connector")
   }
+  flavorImplementation(
+    libs.google.firebase.crashlytics.legacy,
+    libs.google.firebase.crashlytics.lollipop,
+    libs.google.firebase.crashlytics.marshmallow,
+    libs.google.firebase.crashlytics.latest
+  )
   // Play Integrity: https://developer.android.com/google/play/integrity/reference/com/google/android/play/core/release-notes
   flavorImplementation(
     libs.google.play.integrity.legacy,
@@ -1296,6 +1302,7 @@ if (!config.isExperimentalBuild) {
   if (customGoogleServices == null) {
     apply(plugin = libs.plugins.google.services.get().pluginId)
   }
+  apply(plugin = libs.plugins.firebase.crashlytics.get().pluginId)
   if (config.isHuaweiBuild) {
     apply(plugin = libs.huawei.agconnect.get().group)
   }

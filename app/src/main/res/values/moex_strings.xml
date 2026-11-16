@@ -146,4 +146,6 @@
   <string name="StickerTimeBeside">Beside sticker</string>
   <string name="StickerTimeBubblesOnly">Time position and hiding apply only to the bubble chat style.</string>
   <string name="StickerPreviewMessage">I can eat glass and it doesn\'t hurt me.</string>
+  <string name="SendCrashReports">Send crash reports</string>
+  <string name="SendCrashReportsInfo">Send an anonymous report when moeGramX crashes, so issues get fixed sooner and the app becomes more stable. Reports contain only technical details such as the error, app version and device model. They never include your messages, contacts or account data, and contain no analytics.</string>
 </resources>
