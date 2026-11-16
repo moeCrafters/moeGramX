@@ -52,7 +52,6 @@ import org.thunderdog.challegram.theme.ThemeId;
 import org.thunderdog.challegram.theme.ThemeInfo;
 import org.thunderdog.challegram.theme.ThemeManager;
 import org.thunderdog.challegram.tool.Fonts;
-import org.thunderdog.challegram.tool.Screen;
 import org.thunderdog.challegram.tool.Strings;
 import org.thunderdog.challegram.tool.UI;
 import org.thunderdog.challegram.unsorted.AppContext;
@@ -1535,15 +1534,8 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
     if (highlightItemId != 0) {
       int position = adapter.indexOfViewById(highlightItemId);
       if (position != -1) {
-        ((LinearLayoutManager) getRecyclerView().getLayoutManager()).scrollToPositionWithOffset(position, Screen.dp(8f));
         highlightItemId = 0;
-        getRecyclerView().postDelayed(() -> {
-          RecyclerView.ViewHolder holder = getRecyclerView().findViewHolderForAdapterPosition(position);
-          if (holder != null) {
-            holder.itemView.setPressed(true);
-            holder.itemView.postDelayed(() -> holder.itemView.setPressed(false), 440);
-          }
-        }, 300);
+        scrollToAndHighlight(position);
       }
     }
   }
