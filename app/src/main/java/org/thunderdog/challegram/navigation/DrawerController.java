@@ -44,6 +44,7 @@ import org.thunderdog.challegram.component.attach.CustomItemAnimator;
 import org.thunderdog.challegram.component.base.TogglerView;
 import org.thunderdog.challegram.config.Config;
 import org.thunderdog.challegram.core.Lang;
+import org.thunderdog.challegram.support.RippleSupport;
 import org.thunderdog.challegram.support.ViewSupport;
 import org.thunderdog.challegram.telegram.GlobalAccountListener;
 import org.thunderdog.challegram.telegram.GlobalCountersListener;
@@ -72,11 +73,13 @@ import org.thunderdog.challegram.ui.ListItem;
 import org.thunderdog.challegram.ui.PeopleController;
 import org.thunderdog.challegram.ui.SettingsAdapter;
 import org.thunderdog.challegram.ui.SettingsController;
+import org.thunderdog.challegram.ui.SettingsThemeController;
 import org.thunderdog.challegram.unsorted.Settings;
 import org.thunderdog.challegram.unsorted.Test;
 import org.thunderdog.challegram.util.StringList;
 import org.thunderdog.challegram.widget.BaseView;
 import org.thunderdog.challegram.widget.ForceTouchView;
+import org.thunderdog.challegram.widget.SeparatorView;
 import org.thunderdog.challegram.widget.ShadowView;
 import org.thunderdog.challegram.widget.TimerView;
 
@@ -122,6 +125,10 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
 
   private RecyclerView recyclerView;
   private ItemTouchHelper touchHelper;
+
+  private FrameLayoutFix nightModeBar;
+  private DrawerItemView nightModeView;
+  private TogglerView nightModeToggler;
 
   private final ListItem proxyItem = new ListItem(ListItem.TYPE_DRAWER_ITEM_WITH_RADIO_SEPARATED, R.id.btn_proxy, R.drawable.baseline_security_24, R.string.Proxy);
 
@@ -235,6 +242,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
     recyclerView.setPadding(systemInsets.left, 0, 0, systemInsets.bottom);
     recyclerView.setClipToPadding(systemInsets.left == 0 && systemInsets.bottom == 0);
     headerView.setPadding(systemInsets.left, 0, 0, 0);
+    nightModeBar.setPadding(systemInsets.left, 0, 0, systemInsets.bottom);
   }
 
   private int currentWidth () {
@@ -273,7 +281,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
     contentView.addView(headerView);
 
     FrameLayoutFix.LayoutParams params = FrameLayoutFix.newParams(currentWidth - shadowWidth, ViewGroup.LayoutParams.MATCH_PARENT);
-    params.setMargins(0, Screen.dp(148f) + HeaderView.getTopOffset(), 0, 0);
+    params.setMargins(0, Screen.dp(148f) + HeaderView.getTopOffset(), 0, Screen.dp(9f) + Screen.dp(52f));
 
     ArrayList<ListItem> items = new ArrayList<>();
     items.add(new ListItem(ListItem.TYPE_DRAWER_EMPTY));
@@ -299,8 +307,6 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
       items.add(proxyItem);
     }
     items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_help, R.drawable.baseline_help_24, R.string.Help));
-    items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-    items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM_WITH_RADIO, R.id.btn_night, R.drawable.baseline_brightness_2_24, R.string.NightMode, R.id.btn_night, Theme.isDark()));
     if (Test.NEED_CLICK) {
       items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
       items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_reportBug, R.drawable.baseline_bug_report_24, Test.CLICK_NAME, false));
@@ -364,6 +370,42 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
     recyclerView.setAdapter(adapter);
     recyclerView.setLayoutParams(params);
     contentView.addView(recyclerView);
+
+    nightModeView = new DrawerItemView(context, null);
+    nightModeView.setItemHeight(Screen.dp(52f));
+    nightModeView.setIcon(Screen.dp(18f), Screen.dp(13.5f), R.drawable.baseline_brightness_2_24);
+    nightModeView.setText(Lang.getString(R.string.NightMode));
+    nightModeView.setEnabled(false);
+    addThemeInvalidateListener(nightModeView);
+
+    nightModeToggler = new TogglerView(context);
+    nightModeToggler.init(Theme.isDark());
+    nightModeToggler.setId(R.id.btn_night);
+    nightModeToggler.setOnClickListener(this);
+    nightModeToggler.setLayoutParams(FrameLayoutFix.newParams(Screen.dp(74f), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER_VERTICAL | (Lang.rtl() ? Gravity.LEFT : Gravity.RIGHT)));
+    addThemeInvalidateListener(nightModeToggler);
+
+    FrameLayoutFix nightModeItem = new FrameLayoutFix(context);
+    nightModeItem.setId(R.id.btn_night);
+    Views.setClickable(nightModeItem);
+    RippleSupport.setTransparentSelector(nightModeItem);
+    nightModeItem.setOnClickListener(this);
+    FrameLayoutFix.LayoutParams nightModeParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(52f));
+    nightModeParams.topMargin = Screen.dp(9f);
+    nightModeItem.setLayoutParams(nightModeParams);
+    nightModeItem.addView(nightModeView);
+    nightModeItem.addView(nightModeToggler);
+
+    SeparatorView nightModeSeparator = SeparatorView.simpleSeparator(context, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(1f)), true);
+    addThemeInvalidateListener(nightModeSeparator);
+
+    nightModeBar = new FrameLayoutFix(context);
+    ViewSupport.setThemedBackground(nightModeBar, ColorId.filling, this);
+    nightModeBar.setPadding(systemInsets.left, 0, 0, systemInsets.bottom);
+    nightModeBar.setLayoutParams(FrameLayoutFix.newParams(currentWidth - shadowWidth, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+    nightModeBar.addView(nightModeSeparator);
+    nightModeBar.addView(nightModeItem);
+    contentView.addView(nightModeBar);
 
     touchHelper = new ItemTouchHelper(new ItemTouchHelper.Callback() {
       @Override
@@ -578,11 +620,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
 
   @Override
   public void onThemeChanged (ThemeDelegate oldTheme, ThemeDelegate newTheme) {
-    int newItem = adapter.indexOfViewById(R.id.btn_night);
-    if (newItem != -1) {
-      ListItem item = adapter.getItems().get(newItem);
-      adapter.setToggled(item, newTheme.isDark());
-    }
+    nightModeToggler.setRadioEnabled(newTheme.isDark(), factor > 0f);
   }
 
   @Override
@@ -608,9 +646,14 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
       case Lang.EVENT_PACK_CHANGED:
       case Lang.EVENT_DIRECTION_CHANGED:
         adapter.notifyAllStringsChanged();
+        nightModeView.setText(Lang.getString(R.string.NightMode));
+        nightModeToggler.checkRtl(true);
         break;
       case Lang.EVENT_STRING_CHANGED:
         adapter.notifyStringChanged(arg1);
+        if (arg1 == R.string.NightMode) {
+          nightModeView.setText(Lang.getString(R.string.NightMode));
+        }
         break;
       case Lang.EVENT_DATE_FORMAT_CHANGED:
         // nothing to update
@@ -893,7 +936,11 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
           }
         });
     } else if (viewId == R.id.btn_night) {
-      ThemeManager.instance().toggleNightMode();
+      if (v instanceof TogglerView) {
+        ThemeManager.instance().toggleNightMode();
+      } else {
+        openController(new SettingsThemeController(context, context.currentTdlib()));
+      }
     } else if (viewId == R.id.btn_bubble) {
       context().currentTdlib().settings().toggleChatStyle();
     } else if (viewId == R.id.btn_featureToggles) {
