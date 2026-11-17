@@ -124,9 +124,8 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
       adapter.updateValuedSettingById(viewId);
     } else if (viewId == R.id.btn_hideMessagePanelButtons) {
       showHideMessagePanelOptions();
-    } else if (viewId == R.id.btn_hideBottomBar) {
-      MoexConfig.instance().toggleHideBottomBar();
-      adapter.updateValuedSettingById(viewId);
+    } else if (viewId == R.id.btn_channelBottomBar) {
+      showChannelBottomBarOptions();
     } else if (viewId == R.id.btn_stickerShape) {
       showStickerShapeOptions();
     } else if (viewId == R.id.btn_stickerTimePosition) {
@@ -316,6 +315,42 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
     }));
   }
 
+  private void showChannelBottomBarOptions () {
+    showSettings(new SettingsWrapBuilder(R.id.btn_channelBottomBar).addHeaderItem(
+      new ListItem(ListItem.TYPE_INFO, R.id.text_title, 0, R.string.ChannelBottomBarInfo, false)).setRawItems(new ListItem[] {
+      new ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_channelBottomActionDiscuss, 0, R.string.Discuss, R.id.btn_channelBottomBar, MoexConfig.channelBottomAction == MoexConfig.CHANNEL_BOTTOM_ACTION_DISCUSS),
+      new ListItem(ListItem.TYPE_SEPARATOR_FULL),
+      new ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_channelBottomActionMute, 0, R.string.Mute, R.id.btn_channelBottomBar, MoexConfig.channelBottomAction == MoexConfig.CHANNEL_BOTTOM_ACTION_MUTE),
+      new ListItem(ListItem.TYPE_SEPARATOR_FULL),
+      new ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_channelBottomActionDirectMessages, 0, R.string.DirectMessages, R.id.btn_channelBottomBar, MoexConfig.channelBottomAction == MoexConfig.CHANNEL_BOTTOM_ACTION_DIRECT_MESSAGES),
+      new ListItem(ListItem.TYPE_SHADOW_BOTTOM).setTextColorId(ColorId.background),
+      new ListItem(ListItem.TYPE_SHADOW_TOP).setTextColorId(ColorId.background),
+      new ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_channelBottomBarCollapse, 0, R.string.CollapseBottomBarOnScroll, R.id.btn_channelBottomBarMode, MoexConfig.channelBottomBarMode == MoexConfig.CHANNEL_BOTTOM_BAR_COLLAPSE),
+      new ListItem(ListItem.TYPE_SEPARATOR_FULL),
+      new ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_hideBottomBar, 0, R.string.HideBottomBar, R.id.btn_channelBottomBarMode, MoexConfig.channelBottomBarMode == MoexConfig.CHANNEL_BOTTOM_BAR_ROUND),
+      new ListItem(ListItem.TYPE_SEPARATOR_FULL),
+      new ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_channelBottomBarStatic, 0, R.string.StaticBottomBar, R.id.btn_channelBottomBarMode, MoexConfig.channelBottomBarMode == MoexConfig.CHANNEL_BOTTOM_BAR_STATIC),
+    }).setNeedSeparators(false).setIntDelegate((id, result) -> {
+      int actionId = result.get(R.id.btn_channelBottomBar);
+      if (actionId == R.id.btn_channelBottomActionMute) {
+        MoexConfig.instance().setChannelBottomAction(MoexConfig.CHANNEL_BOTTOM_ACTION_MUTE);
+      } else if (actionId == R.id.btn_channelBottomActionDirectMessages) {
+        MoexConfig.instance().setChannelBottomAction(MoexConfig.CHANNEL_BOTTOM_ACTION_DIRECT_MESSAGES);
+      } else {
+        MoexConfig.instance().setChannelBottomAction(MoexConfig.CHANNEL_BOTTOM_ACTION_DISCUSS);
+      }
+      int modeId = result.get(R.id.btn_channelBottomBarMode);
+      if (modeId == R.id.btn_hideBottomBar) {
+        MoexConfig.instance().setChannelBottomBarMode(MoexConfig.CHANNEL_BOTTOM_BAR_ROUND);
+      } else if (modeId == R.id.btn_channelBottomBarStatic) {
+        MoexConfig.instance().setChannelBottomBarMode(MoexConfig.CHANNEL_BOTTOM_BAR_STATIC);
+      } else {
+        MoexConfig.instance().setChannelBottomBarMode(MoexConfig.CHANNEL_BOTTOM_BAR_COLLAPSE);
+      }
+      adapter.updateValuedSettingById(R.id.btn_channelBottomBar);
+    }));
+  }
+
   private void showRoundVideoCameraOptions () {
     int selected = MoexConfig.instance().getRoundVideos();
     showSettings(new SettingsWrapBuilder(R.id.btn_rearRounds).setRawItems(new ListItem[] {
@@ -455,8 +490,11 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
           }
 
           view.setData(b.length() == 0 ? Lang.getString(R.string.BioNone) : b.toString());
-        } else if (itemId == R.id.btn_hideBottomBar) {
-          view.getToggler().setRadioEnabled(MoexConfig.hideBottomBar, isUpdate);
+        } else if (itemId == R.id.btn_channelBottomBar) {
+          String action = Lang.getString(MoexConfig.channelBottomAction == MoexConfig.CHANNEL_BOTTOM_ACTION_MUTE ? R.string.Mute :
+            MoexConfig.channelBottomAction == MoexConfig.CHANNEL_BOTTOM_ACTION_DIRECT_MESSAGES ? R.string.DirectMessages : R.string.Discuss);
+          view.setData(MoexConfig.channelBottomBarMode == MoexConfig.CHANNEL_BOTTOM_BAR_COLLAPSE ? action :
+            action + Lang.getConcatSeparator() + Lang.getString(MoexConfig.channelBottomBarMode == MoexConfig.CHANNEL_BOTTOM_BAR_ROUND ? R.string.HideBottomBar : R.string.StaticBottomBar));
         } else if (itemId == R.id.btn_stickerShape) {
           view.setData(MoexConfig.stickerShape == MoexConfig.STICKER_SHAPE_ROUNDED ? R.string.StickerShapeRounded :
             MoexConfig.stickerShape == MoexConfig.STICKER_SHAPE_BUBBLE ? R.string.StickerShapeBubble : R.string.Default);
@@ -552,7 +590,7 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
         items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
         items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_rearRounds, 0, R.string.SelectRoundVideos));
         items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_hideBottomBar, 0, R.string.HideBottomBar));
+        items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_channelBottomBar, 0, R.string.ChannelBottomBar));
         break;
       case CATEGORY_CHATS:
         String[] stickerSizes = new String[(MoexConfig.STICKER_SIZE_MAX - MoexConfig.STICKER_SIZE_MIN) / MoexConfig.STICKER_SIZE_STEP + 1];

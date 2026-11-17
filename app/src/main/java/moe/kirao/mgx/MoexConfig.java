@@ -52,7 +52,9 @@ public class MoexConfig {
   public static final String KEY_CHANGE_HEADER_TEXT = "change_header_text";
   public static final String KEY_TYPING_INSTEAD_CHOOSING = "typing_instead_choosing";
   public static final String KEY_DISABLE_REACTIONS = "disable_reactions";
-  public static final String KEY_HIDE_BOTTOM_BAR = "hide_bottom_bar";
+  private static final String KEY_HIDE_BOTTOM_BAR = "hide_bottom_bar";
+  public static final String KEY_CHANNEL_BOTTOM_ACTION = "channel_bottom_action";
+  public static final String KEY_CHANNEL_BOTTOM_BAR_MODE = "channel_bottom_bar_mode";
   public static final String KEY_DARKEN_DRAWER = "darken_drawer";
   public static final String KEY_SILENT_MESSAGE = "silent_message";
   public static final String KEY_CHAT_QUICK_EDIT = "quick_edit";
@@ -98,6 +100,14 @@ public class MoexConfig {
   public static final int STICKER_SIZE_STEP = 20;
   public static final int STICKER_SIZE_DEFAULT = 190;
 
+  public static final int CHANNEL_BOTTOM_ACTION_DISCUSS = 0;
+  public static final int CHANNEL_BOTTOM_ACTION_MUTE = 1;
+  public static final int CHANNEL_BOTTOM_ACTION_DIRECT_MESSAGES = 2;
+
+  public static final int CHANNEL_BOTTOM_BAR_COLLAPSE = 0;
+  public static final int CHANNEL_BOTTOM_BAR_ROUND = 1;
+  public static final int CHANNEL_BOTTOM_BAR_STATIC = 2;
+
   public static boolean disableCameraButton = instance().getBoolean(KEY_DISABLE_CAMERA_BUTTON, false);
   public static boolean disableRecordButton = instance().getBoolean(KEY_DISABLE_RECORD_BUTTON, false);
   public static boolean disableCommandsButton = instance().getBoolean(KEY_DISABLE_COMMANDS_BUTTON, false);
@@ -114,7 +124,8 @@ public class MoexConfig {
   public static boolean blurDrawer = instance().getBoolean(KEY_BLUR_DRAWER, false);
   public static boolean typingInsteadChoosing = instance().getBoolean(KEY_TYPING_INSTEAD_CHOOSING, true);
   public static boolean disableReactions = instance().getBoolean(KEY_DISABLE_REACTIONS, false);
-  public static boolean hideBottomBar = instance().getBoolean(KEY_HIDE_BOTTOM_BAR, false);
+  public static int channelBottomAction = instance().getInt(KEY_CHANNEL_BOTTOM_ACTION, CHANNEL_BOTTOM_ACTION_DISCUSS);
+  public static int channelBottomBarMode = instance().getInt(KEY_CHANNEL_BOTTOM_BAR_MODE, instance().getBoolean(KEY_HIDE_BOTTOM_BAR, false) ? CHANNEL_BOTTOM_BAR_ROUND : CHANNEL_BOTTOM_BAR_COLLAPSE);
   public static boolean darkenDrawer = instance().getBoolean(KEY_DARKEN_DRAWER, false);
   public static boolean silentMessage = instance().getBoolean(KEY_SILENT_MESSAGE, false);
   public static boolean quickEdit = instance().getBoolean(KEY_CHAT_QUICK_EDIT, false);
@@ -402,8 +413,29 @@ public class MoexConfig {
     putBoolean(KEY_DISABLE_REACTIONS, disableReactions ^= true);
   }
 
-  public void toggleHideBottomBar () {
-    putBoolean(KEY_HIDE_BOTTOM_BAR, hideBottomBar ^= true);
+  public void setChannelBottomAction (int action) {
+    if (channelBottomAction != action) {
+      channelBottomAction = action;
+      if (action == CHANNEL_BOTTOM_ACTION_DISCUSS) {
+        remove(KEY_CHANNEL_BOTTOM_ACTION);
+      } else {
+        putInt(KEY_CHANNEL_BOTTOM_ACTION, action);
+      }
+      notifyClientListeners(KEY_CHANNEL_BOTTOM_ACTION, null, null);
+    }
+  }
+
+  public void setChannelBottomBarMode (int mode) {
+    if (channelBottomBarMode != mode) {
+      channelBottomBarMode = mode;
+      remove(KEY_HIDE_BOTTOM_BAR);
+      if (mode == CHANNEL_BOTTOM_BAR_COLLAPSE) {
+        remove(KEY_CHANNEL_BOTTOM_BAR_MODE);
+      } else {
+        putInt(KEY_CHANNEL_BOTTOM_BAR_MODE, mode);
+      }
+      notifyClientListeners(KEY_CHANNEL_BOTTOM_BAR_MODE, null, null);
+    }
   }
 
   public void toggleDarkenDrawer () {

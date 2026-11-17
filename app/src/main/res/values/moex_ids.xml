@@ -40,6 +40,13 @@
   <item name="btn_disableReactions" type="id"/>
   <item name="btn_hideMessagePanelButtons" type="id" />
   <item name="btn_hideBottomBar" type="id" />
+  <item name="btn_channelBottomBar" type="id" />
+  <item name="btn_channelBottomBarMode" type="id" />
+  <item name="btn_channelBottomBarCollapse" type="id" />
+  <item name="btn_channelBottomBarStatic" type="id" />
+  <item name="btn_channelBottomActionDiscuss" type="id" />
+  <item name="btn_channelBottomActionMute" type="id" />
+  <item name="btn_channelBottomActionDirectMessages" type="id" />
   <item name="controller_details" type="id"/>
   <item name="btn_msgDetails" type="id"/>
   <item name="btn_chatIdDetails" type="id"/>

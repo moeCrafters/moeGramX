@@ -148,4 +148,8 @@
   <string name="SendCrashReportsInfo">Send an anonymous report when moeGramX crashes, so issues get fixed sooner and the app becomes more stable. Reports contain only technical details such as the error, app version and device model. They never include your messages, contacts or account data, and contain no analytics.</string>
   <string name="AllowTestDcLogin">Allow test DC login</string>
   <string name="AllowTestDcLoginInfo" formatted="true">Long press **Add Account** in the side menu to sign in on the Telegram test server.</string>
+  <string name="ChannelBottomBar">Channel bottom bar</string>
+  <string name="ChannelBottomBarInfo">Choose the action shown at the bottom of channels. If it isn\'t available, Discuss, Direct Messages or Mute is shown instead.</string>
+  <string name="CollapseBottomBarOnScroll">Collapse on scroll</string>
+  <string name="StaticBottomBar">Static bar</string>
 </resources>

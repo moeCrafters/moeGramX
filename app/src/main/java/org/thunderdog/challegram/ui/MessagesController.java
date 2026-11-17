@@ -619,6 +619,14 @@ public class MessagesController extends ViewController<MessagesController.Argume
       case MoexConfig.KEY_HIDE_STICKER_TIMESTAMP:
         manager.rebuildLayouts();
         break;
+      case MoexConfig.KEY_CHANNEL_BOTTOM_ACTION:
+        if (chat != null && tdlib.isChannel(chat.id)) {
+          updateBottomBar(true);
+        }
+        break;
+      case MoexConfig.KEY_CHANNEL_BOTTOM_BAR_MODE:
+        checkScrollButtonOffsets();
+        break;
     }
   }
 
@@ -3268,8 +3276,16 @@ public class MessagesController extends ViewController<MessagesController.Argume
         showBottomButton(BOTTOM_ACTION_FOLLOW, 0, isUpdate);
       } else {
         TdApi.SupergroupFullInfo info = tdlib.cache().supergroupFull(ChatId.toSupergroupId(chat.id));
-        if (info != null && info.linkedChatId != 0) {
-          showBottomButton(BOTTOM_ACTION_DISCUSS, info.linkedChatId, isUpdate);
+        long linkedChatId = info != null ? info.linkedChatId : 0;
+        boolean hasDirectMessages = tdlib.hasDirectMessagesChat(chat.id);
+        if (MoexConfig.channelBottomAction == MoexConfig.CHANNEL_BOTTOM_ACTION_MUTE) {
+          showBottomButton(BOTTOM_ACTION_TOGGLE_MUTE, 0, isUpdate);
+        } else if (MoexConfig.channelBottomAction == MoexConfig.CHANNEL_BOTTOM_ACTION_DIRECT_MESSAGES && hasDirectMessages) {
+          showBottomButton(BOTTOM_ACTION_DIRECT_MESSAGES, 0, isUpdate);
+        } else if (linkedChatId != 0) {
+          showBottomButton(BOTTOM_ACTION_DISCUSS, linkedChatId, isUpdate);
+        } else if (hasDirectMessages) {
+          showBottomButton(BOTTOM_ACTION_DIRECT_MESSAGES, 0, isUpdate);
         } else {
           showBottomButton(BOTTOM_ACTION_TOGGLE_MUTE, 0, isUpdate);
         }
@@ -4623,7 +4639,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
       ids.append(R.id.btn_openLinkedChat);
       strings.append(tdlib.isChannel(getChatId()) ? R.string.LinkedGroup : R.string.LinkedChannel);
     }
-    if (tdlib.hasDirectMessagesChat(getChatId())) {
+    if (tdlib.hasDirectMessagesChat(getChatId()) && bottomButtonAction != BOTTOM_ACTION_DIRECT_MESSAGES) {
       ids.append(R.id.btn_openDirectMessages);
       strings.append(R.string.DirectMessages);
     }
@@ -6057,14 +6073,15 @@ public class MessagesController extends ViewController<MessagesController.Argume
   private static final int BOTTOM_ACTION_UNPIN_ALL = 3;
   private static final int BOTTOM_ACTION_DISCUSS = 4;
   private static final int BOTTOM_ACTION_APPLY_WALLPAPER = 5;
+  private static final int BOTTOM_ACTION_DIRECT_MESSAGES = 6;
   private static final int BOTTOM_ACTION_TEST = 100;
 
   private int bottomButtonAction;
   private boolean needBigPadding;
-  private int CURRENT_BOTTOM_ACTION;
+  private int lastBottomButtonAction;
 
   private void checkExtraPadding () {
-    boolean needBigPadding = MoexConfig.hideBottomBar ? CURRENT_BOTTOM_ACTION == BOTTOM_ACTION_APPLY_WALLPAPER : bottomBarVisible.getValue(); //  && !scrollToBottomVisible;
+    boolean needBigPadding = bottomBarVisible.getValue(); //  && !scrollToBottomVisible;
     if (this.needBigPadding != needBigPadding) {
       this.needBigPadding = needBigPadding;
       manager.rebuildLastItem();
@@ -6076,7 +6093,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
   }
 
   private void showBottomButton (int bottomButtonAction, long bottomButtonData, boolean animated) {
-    CURRENT_BOTTOM_ACTION = this.bottomButtonAction = bottomButtonAction;
+    lastBottomButtonAction = this.bottomButtonAction = bottomButtonAction;
     boolean animateButtonContent = animated && bottomBarVisible.getFloatValue() > 0f;
     switch (bottomButtonAction) {
       case BOTTOM_ACTION_FOLLOW:
@@ -6086,6 +6103,10 @@ public class MessagesController extends ViewController<MessagesController.Argume
       case BOTTOM_ACTION_DISCUSS:
         bottomBar.setAction(R.id.btn_openLinkedChat, Lang.getString(R.string.Discuss), R.drawable.baseline_chat_bubble_24, animateButtonContent);
         bottomBar.setPreviewChatId(null, bottomButtonData, null);
+        break;
+      case BOTTOM_ACTION_DIRECT_MESSAGES:
+        bottomBar.setAction(R.id.btn_openDirectMessages, Lang.getString(R.string.DirectMessages), R.drawable.baseline_forum_24, animateButtonContent);
+        bottomBar.clearPreviewChat();
         break;
       case BOTTOM_ACTION_TOGGLE_MUTE: {
         boolean notificationsEnabled = tdlib.chatNotificationsEnabled(getChatId());
@@ -6118,25 +6139,41 @@ public class MessagesController extends ViewController<MessagesController.Argume
     checkExtraPadding();
   }
 
+  private int getBottomBarMode () {
+    switch (lastBottomButtonAction) {
+      case BOTTOM_ACTION_FOLLOW:
+      case BOTTOM_ACTION_TOGGLE_MUTE:
+      case BOTTOM_ACTION_DISCUSS:
+      case BOTTOM_ACTION_DIRECT_MESSAGES:
+        return MoexConfig.channelBottomBarMode;
+      default:
+        return MoexConfig.CHANNEL_BOTTOM_BAR_COLLAPSE;
+    }
+  }
+
+  private float getStaticBottomBarOffset () {
+    return getBottomBarMode() == MoexConfig.CHANNEL_BOTTOM_BAR_STATIC ? Screen.dp(48f) * bottomBarVisible.getFloatValue() * (1f - MathUtils.clamp(searchControlsFactor)) : 0f;
+  }
+
   private void updateBottomBarStyle () {
     if (bottomBar == null)
       return;
+    int mode = getBottomBarMode();
     float bottomButtonFactor = bottomBarVisible.getFloatValue();
-    float detachFactor = scrollToBottomVisible.getFloatValue();
-    boolean needBottomBar = CURRENT_BOTTOM_ACTION == BOTTOM_ACTION_APPLY_WALLPAPER;
-    boolean needHideBottomBar = MoexConfig.hideBottomBar && !needBottomBar && !scrollToBottomVisible.getValue();
+    float scrollFactor = scrollToBottomVisible.getFloatValue();
+    float detachFactor = mode == MoexConfig.CHANNEL_BOTTOM_BAR_ROUND ? 1f : mode == MoexConfig.CHANNEL_BOTTOM_BAR_STATIC ? 0f : scrollFactor;
     int barHeight = Screen.dp(48f) + extraBottomInset;
     int baseY = needSearchControlsTranslate() ? (int) ((float) barHeight * MathUtils.clamp(searchControlsFactor)) : 0;
     float fromY = bottomButtonFactor == 1f ? baseY : baseY + (int) ((float) barHeight * (1f - bottomButtonFactor));
     float alpha = (1f - 1f * detachFactor * (1f - bottomButtonFactor)) * (1f - searchControlsFactor);
     int moveBy = Screen.dp(74f) - Screen.dp(16f);
-    float toY = -getButtonsOffset() - Screen.dp(16f) - moveBy - moveBy * mentionButtonFactor + (bottomWrap.getVisibility() == View.VISIBLE ? 0 : extraBottomInsetWithoutIme); //  -getReplyOffset() - (Screen.dp(74f) - Screen.dp(48f)) / 2f;
+    float toY = -getButtonsOffset() - Screen.dp(16f) - moveBy * (mode == MoexConfig.CHANNEL_BOTTOM_BAR_ROUND ? scrollFactor : 1f) - moveBy * mentionButtonFactor + (bottomWrap.getVisibility() == View.VISIBLE ? 0 : extraBottomInsetWithoutIme); //  -getReplyOffset() - (Screen.dp(74f) - Screen.dp(48f)) / 2f;
     bottomBar.setCollapseFactor(detachFactor);
     bottomBar.setAlpha(alpha);
     int dx = (int) ((bottomBar.getMeasuredWidth() / 2f - Screen.dp(16f) - Screen.dp(48f) / 2f) * detachFactor);
     bottomBar.setTranslationY(bottomButtonFactor == 1f && detachFactor == 0f ? fromY : fromY + (toY - fromY) * detachFactor);
     bottomBar.setTranslationX(dx);
-    int desiredVisibility = (bottomButtonFactor > 0f && searchControlsFactor != 1f) && !needHideBottomBar ? View.VISIBLE : View.GONE;
+    int desiredVisibility = (bottomButtonFactor > 0f && searchControlsFactor != 1f) ? View.VISIBLE : View.GONE;
     if (bottomBar.getVisibility() != desiredVisibility) {
       bottomBar.setVisibility(desiredVisibility);
     }
@@ -7040,7 +7077,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
   }
 
   private float getButtonsOffset () {
-    return getReplyOffset() + getAttachedFilesOffset() + getSearchControlsOffset() + getKeyboardOffset() + (bottomWrap.getVisibility() == View.VISIBLE ? 0 : extraBottomInsetWithoutIme);
+    return getReplyOffset() + getAttachedFilesOffset() + getSearchControlsOffset() + getKeyboardOffset() + getStaticBottomBarOffset() + (bottomWrap.getVisibility() == View.VISIBLE ? 0 : extraBottomInsetWithoutIme);
   }
 
   private float getMentionButtonY () {
@@ -8683,7 +8720,11 @@ public class MessagesController extends ViewController<MessagesController.Argume
         break;
       }
       case ANIMATOR_BOTTOM_BUTTON: {
-        updateBottomBarStyle();
+        if (getBottomBarMode() == MoexConfig.CHANNEL_BOTTOM_BAR_STATIC) {
+          checkScrollButtonOffsets();
+        } else {
+          updateBottomBarStyle();
+        }
         break;
       }
       case ANIMATOR_REACTION_BUTTON: {
