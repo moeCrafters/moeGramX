@@ -160,4 +160,6 @@
   <string name="RemoveFromDownloads">Remove from downloads</string>
   <string name="ClearDownloadsList">Clear download list</string>
   <string name="PhotoSentFrom">Photo sent from %1$s</string>
+  <string name="DrawerItems">Side menu items</string>
+  <string name="DrawerItemsInfo">Settings always stays in the side menu. Proxy appears there only after you add a proxy.</string>
 </resources>

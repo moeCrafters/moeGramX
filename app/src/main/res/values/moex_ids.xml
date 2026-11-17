@@ -114,4 +114,6 @@
   <item name="btn_pauseAllDownloads" type="id" />
   <item name="btn_clearRecentDownloads" type="id" />
   <item name="btn_removeFromDownloads" type="id" />
+  <item name="btn_drawerItems" type="id" />
+  <item name="btn_drawerItem" type="id" />
 </resources>

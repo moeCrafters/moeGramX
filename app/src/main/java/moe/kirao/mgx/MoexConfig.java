@@ -68,6 +68,7 @@ public class MoexConfig {
   public static final String KEY_CRASH_REPORTS = "crash_reports";
   public static final String KEY_KEEP_ALIVE_SERVICE = "keep_alive_service";
   private static final String KEY_KEEP_ALIVE_SERVICE_STARTED = "keep_alive_service_started";
+  public static final String KEY_DRAWER_ITEMS = "drawer_items";
 
   public static final int START_WITH_FRONT = 0;
   public static final int START_WITH_REAR = 1;
@@ -108,6 +109,20 @@ public class MoexConfig {
   public static final int CHANNEL_BOTTOM_BAR_ROUND = 1;
   public static final int CHANNEL_BOTTOM_BAR_STATIC = 2;
 
+  public static final int DRAWER_ITEM_PROFILE = 1;
+  public static final int DRAWER_ITEM_CONTACTS = 1 << 1;
+  public static final int DRAWER_ITEM_ARCHIVE = 1 << 2;
+  public static final int DRAWER_ITEM_CALLS = 1 << 3;
+  public static final int DRAWER_ITEM_SAVED_MESSAGES = 1 << 4;
+  public static final int DRAWER_ITEM_QR_LOGIN = 1 << 5;
+  public static final int DRAWER_ITEM_MOEX_SETTINGS = 1 << 6;
+  public static final int DRAWER_ITEM_PROXY = 1 << 7;
+  public static final int DRAWER_ITEM_HELP = 1 << 8;
+  public static final int DRAWER_ITEM_NIGHT_MODE = 1 << 9;
+  public static final int DRAWER_ITEMS_DEFAULT =
+    DRAWER_ITEM_CONTACTS | DRAWER_ITEM_ARCHIVE | DRAWER_ITEM_CALLS | DRAWER_ITEM_SAVED_MESSAGES |
+    DRAWER_ITEM_PROXY | DRAWER_ITEM_HELP | DRAWER_ITEM_NIGHT_MODE;
+
   public static boolean disableCameraButton = instance().getBoolean(KEY_DISABLE_CAMERA_BUTTON, false);
   public static boolean disableRecordButton = instance().getBoolean(KEY_DISABLE_RECORD_BUTTON, false);
   public static boolean disableCommandsButton = instance().getBoolean(KEY_DISABLE_COMMANDS_BUTTON, false);
@@ -134,6 +149,7 @@ public class MoexConfig {
   public static boolean autoPauseResumeSystemPlayback = instance().getBoolean(KEY_AUTO_PAUSE_RESUME, false);
   public static boolean headerAvatar = instance().getBoolean(KEY_HEADER_AVATAR, false);
   public static boolean crashReports = instance().getBoolean(KEY_CRASH_REPORTS, true);
+  public static int drawerItems = instance().getInt(KEY_DRAWER_ITEMS, DRAWER_ITEMS_DEFAULT);
 
   private MoexConfig () {
     File configDir = new File(AppContext.get().getFilesDir(), "moexconf");
@@ -522,5 +538,20 @@ public class MoexConfig {
       FirebaseCrashlytics.getInstance().deleteUnsentReports();
     }
     FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(crashReports);
+  }
+
+  public static boolean isDrawerItemVisible (int item) {
+    return (drawerItems & item) != 0;
+  }
+
+  public void toggleDrawerItem (int item) {
+    int oldItems = drawerItems;
+    drawerItems ^= item;
+    if (drawerItems == DRAWER_ITEMS_DEFAULT) {
+      remove(KEY_DRAWER_ITEMS);
+    } else {
+      putInt(KEY_DRAWER_ITEMS, drawerItems);
+    }
+    notifyClientListeners(KEY_DRAWER_ITEMS, drawerItems, oldItems);
   }
 }

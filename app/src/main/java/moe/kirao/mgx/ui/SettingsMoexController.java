@@ -42,6 +42,7 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
   public static final int CATEGORY_INTERFACE = 2;
   public static final int CATEGORY_CHATS = 3;
   public static final int CATEGORY_MISC = 4;
+  public static final int CATEGORY_DRAWER = 5;
 
   private int category;
 
@@ -64,7 +65,8 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
       ? Lang.getString(R.string.GeneralMoexSettings) : category == CATEGORY_CHATS
       ? Lang.getString(R.string.Chats) : category == CATEGORY_INTERFACE
       ? Lang.getString(R.string.InterfaceMoexSettings) : category == CATEGORY_MISC
-      ? Lang.getString(R.string.Other) : Lang.getString(R.string.MoexSettings);
+      ? Lang.getString(R.string.Other) : category == CATEGORY_DRAWER
+      ? Lang.getString(R.string.DrawerItems) : Lang.getString(R.string.MoexSettings);
   }
 
   private SettingsAdapter adapter;
@@ -139,6 +141,13 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
     } else if (viewId == R.id.btn_darkenDrawer) {
       MoexConfig.instance().toggleDarkenDrawer();
       adapter.updateValuedSettingById(viewId);
+    } else if (viewId == R.id.btn_drawerItems) {
+      c.setArguments(new SettingsMoexController.Args(SettingsMoexController.CATEGORY_DRAWER));
+      navigateTo(c);
+    } else if (viewId == R.id.btn_drawerItem) {
+      ListItem item = (ListItem) v.getTag();
+      MoexConfig.instance().toggleDrawerItem((int) item.getLongId());
+      adapter.updateValuedSetting(item);
     } else if (viewId == R.id.btn_silent) {
       MoexConfig.instance().toggleSilentMessage();
       adapter.updateValuedSettingById(viewId);
@@ -508,6 +517,11 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
           view.getToggler().setRadioEnabled(MoexConfig.typingInsteadChoosing, isUpdate);
         } else if (itemId == R.id.btn_darkenDrawer) {
           view.getToggler().setRadioEnabled(MoexConfig.darkenDrawer, isUpdate);
+        } else if (itemId == R.id.btn_drawerItem) {
+          view.getToggler().setRadioEnabled(MoexConfig.isDrawerItemVisible((int) item.getLongId()), isUpdate);
+        } else if (itemId == R.id.btn_settings) {
+          view.getToggler().setRadioEnabled(true, isUpdate);
+          view.setEnabledAnimated(false, isUpdate);
         } else if (itemId == R.id.btn_silent) {
           view.getToggler().setRadioEnabled(MoexConfig.silentMessage, isUpdate);
         } else if (itemId == R.id.btn_toggleEdgeAnimSide) {
@@ -575,6 +589,8 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
         items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_blurDrawer, 0, R.string.MoexBlurDrawer));
         items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
         items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_darkenDrawer, 0, R.string.MoexDarkenDrawer));
+        items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
+        items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_drawerItems, 0, R.string.DrawerItems));
         items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
 
         items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, R.string.MoexChatsHeader));
@@ -646,6 +662,35 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
         items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_allowTestDcLogin, 0, R.string.AllowTestDcLogin));
         items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
         items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, Lang.getMarkdownString(this, R.string.AllowTestDcLoginInfo), false));
+        break;
+      case CATEGORY_DRAWER:
+        items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, R.string.DrawerItems));
+        items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
+        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_drawerItem, R.drawable.baseline_account_circle_24, R.string.ProfileOptions).setLongId(MoexConfig.DRAWER_ITEM_PROFILE));
+        items.add(new ListItem(ListItem.TYPE_SEPARATOR));
+        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_drawerItem, R.drawable.baseline_perm_contact_calendar_24, R.string.Contacts).setLongId(MoexConfig.DRAWER_ITEM_CONTACTS));
+        items.add(new ListItem(ListItem.TYPE_SEPARATOR));
+        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_drawerItem, R.drawable.baseline_archive_24, R.string.OpenArchive).setLongId(MoexConfig.DRAWER_ITEM_ARCHIVE));
+        if (Settings.instance().chatFoldersEnabled()) {
+          items.add(new ListItem(ListItem.TYPE_SEPARATOR));
+          items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_drawerItem, R.drawable.baseline_call_24, R.string.Calls).setLongId(MoexConfig.DRAWER_ITEM_CALLS));
+        }
+        items.add(new ListItem(ListItem.TYPE_SEPARATOR));
+        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_drawerItem, R.drawable.baseline_bookmark_24, R.string.SavedMessages).setLongId(MoexConfig.DRAWER_ITEM_SAVED_MESSAGES));
+        items.add(new ListItem(ListItem.TYPE_SEPARATOR));
+        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_drawerItem, R.drawable.xt3000_baseline_qrcode_scan_24, R.string.ScanQR).setLongId(MoexConfig.DRAWER_ITEM_QR_LOGIN));
+        items.add(new ListItem(ListItem.TYPE_SEPARATOR));
+        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_settings, R.drawable.baseline_settings_24, R.string.Settings));
+        items.add(new ListItem(ListItem.TYPE_SEPARATOR));
+        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_drawerItem, R.drawable.templarian_baseline_flask_24, R.string.MoexSettings).setLongId(MoexConfig.DRAWER_ITEM_MOEX_SETTINGS));
+        items.add(new ListItem(ListItem.TYPE_SEPARATOR));
+        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_drawerItem, R.drawable.baseline_security_24, R.string.Proxy).setLongId(MoexConfig.DRAWER_ITEM_PROXY));
+        items.add(new ListItem(ListItem.TYPE_SEPARATOR));
+        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_drawerItem, R.drawable.baseline_help_24, R.string.Help).setLongId(MoexConfig.DRAWER_ITEM_HELP));
+        items.add(new ListItem(ListItem.TYPE_SEPARATOR));
+        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_drawerItem, R.drawable.baseline_brightness_2_24, R.string.NightMode).setLongId(MoexConfig.DRAWER_ITEM_NIGHT_MODE));
+        items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
+        items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, R.string.DrawerItemsInfo));
         break;
       default:
         items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, R.string.MoexAbout));
