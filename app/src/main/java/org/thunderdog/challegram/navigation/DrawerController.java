@@ -294,6 +294,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
     }
 
     this.settingsClickBait = getSettingsClickBait();
+    this.proxyAvailable = Settings.instance().getAvailableProxyCount() > 0;
     fillMenuItems(items);
 
     adapter = new SettingsAdapter(this) {
@@ -555,37 +556,53 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
   }
 
   private void fillMenuItems (List<ListItem> items) {
-    if (MoexConfig.isDrawerItemVisible(MoexConfig.DRAWER_ITEM_PROFILE)) {
-      items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_openProfile, R.drawable.baseline_account_circle_24, R.string.ProfileOptions));
-    }
-    if (MoexConfig.isDrawerItemVisible(MoexConfig.DRAWER_ITEM_CONTACTS)) {
-      items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_contacts, R.drawable.baseline_perm_contact_calendar_24, R.string.Contacts));
-    }
-    if (MoexConfig.isDrawerItemVisible(MoexConfig.DRAWER_ITEM_ARCHIVE)) {
-      items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_archive, R.drawable.baseline_archive_24, R.string.OpenArchive));
-    }
-    if (Settings.instance().chatFoldersEnabled() && MoexConfig.isDrawerItemVisible(MoexConfig.DRAWER_ITEM_CALLS)) {
-      items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_calls, R.drawable.baseline_call_24, R.string.Calls));
-    }
-    if (MoexConfig.isDrawerItemVisible(MoexConfig.DRAWER_ITEM_SAVED_MESSAGES)) {
-      items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_savedMessages, R.drawable.baseline_bookmark_24, R.string.SavedMessages));
-    }
-    if (MoexConfig.isDrawerItemVisible(MoexConfig.DRAWER_ITEM_QR_LOGIN)) {
-      items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_qrLogin, R.drawable.xt3000_baseline_qrcode_scan_24, R.string.ScanQR));
-    }
-    items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_settings, R.drawable.baseline_settings_24, R.string.Settings));
-    //items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_invite, R.drawable.baseline_person_add_24, R.string.InviteFriends));
-    if (MoexConfig.isDrawerItemVisible(MoexConfig.DRAWER_ITEM_MOEX_SETTINGS)) {
-      items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_moexSettings, R.drawable.templarian_baseline_flask_24, R.string.MoexSettings));
-    }
-
-    this.proxyAvailable = Settings.instance().getAvailableProxyCount() > 0;
-    if (proxyAvailable && MoexConfig.isDrawerItemVisible(MoexConfig.DRAWER_ITEM_PROXY)) {
-      proxyItem.setSelected(Settings.instance().getEffectiveProxyId() != Settings.PROXY_ID_NONE);
-      items.add(proxyItem);
-    }
-    if (MoexConfig.isDrawerItemVisible(MoexConfig.DRAWER_ITEM_HELP)) {
-      items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_help, R.drawable.baseline_help_24, R.string.Help));
+    for (int drawerItem : MoexConfig.instance().getDrawerOrder()) {
+      if (!MoexConfig.isDrawerItemVisible(drawerItem)) {
+        continue;
+      }
+      ListItem item;
+      switch (drawerItem) {
+        case MoexConfig.DRAWER_ITEM_PROFILE:
+          item = new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_openProfile, R.drawable.baseline_account_circle_24, R.string.ProfileOptions);
+          break;
+        case MoexConfig.DRAWER_ITEM_CONTACTS:
+          item = new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_contacts, R.drawable.baseline_perm_contact_calendar_24, R.string.Contacts);
+          break;
+        case MoexConfig.DRAWER_ITEM_ARCHIVE:
+          item = new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_archive, R.drawable.baseline_archive_24, R.string.OpenArchive);
+          break;
+        case MoexConfig.DRAWER_ITEM_CALLS:
+          if (!Settings.instance().chatFoldersEnabled()) {
+            continue;
+          }
+          item = new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_calls, R.drawable.baseline_call_24, R.string.Calls);
+          break;
+        case MoexConfig.DRAWER_ITEM_SAVED_MESSAGES:
+          item = new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_savedMessages, R.drawable.baseline_bookmark_24, R.string.SavedMessages);
+          break;
+        case MoexConfig.DRAWER_ITEM_QR_LOGIN:
+          item = new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_qrLogin, R.drawable.xt3000_baseline_qrcode_scan_24, R.string.ScanQR);
+          break;
+        case MoexConfig.DRAWER_ITEM_SETTINGS:
+          item = new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_settings, R.drawable.baseline_settings_24, R.string.Settings);
+          break;
+        case MoexConfig.DRAWER_ITEM_MOEX_SETTINGS:
+          item = new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_moexSettings, R.drawable.templarian_baseline_flask_24, R.string.MoexSettings);
+          break;
+        case MoexConfig.DRAWER_ITEM_PROXY:
+          if (!proxyAvailable) {
+            continue;
+          }
+          proxyItem.setSelected(Settings.instance().getEffectiveProxyId() != Settings.PROXY_ID_NONE);
+          item = proxyItem;
+          break;
+        case MoexConfig.DRAWER_ITEM_HELP:
+          item = new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_help, R.drawable.baseline_help_24, R.string.Help);
+          break;
+        default:
+          continue;
+      }
+      items.add(item);
     }
     if (Test.NEED_CLICK) {
       items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
@@ -605,15 +622,19 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
     }
   }
 
+  private void rebuildMenuItems () {
+    int startIndex = showingAccounts ? adapter.indexOfViewById(R.id.btn_addAccount) + 2 : 1;
+    adapter.removeRange(startIndex, adapter.getItems().size() - startIndex);
+    List<ListItem> items = new ArrayList<>();
+    fillMenuItems(items);
+    adapter.getItems().addAll(startIndex, items);
+    adapter.notifyItemRangeInserted(startIndex, items.size());
+  }
+
   @Override
   public void onSettingsChanged (String key, Object newSettings, Object oldSettings) {
-    if (MoexConfig.KEY_DRAWER_ITEMS.equals(key) && adapter != null) {
-      int startIndex = showingAccounts ? adapter.indexOfViewById(R.id.btn_addAccount) + 2 : 1;
-      adapter.removeRange(startIndex, adapter.getItems().size() - startIndex);
-      List<ListItem> items = new ArrayList<>();
-      fillMenuItems(items);
-      adapter.getItems().addAll(startIndex, items);
-      adapter.notifyItemRangeInserted(startIndex, items.size());
+    if ((MoexConfig.KEY_DRAWER_ITEMS.equals(key) || MoexConfig.KEY_DRAWER_ORDER.equals(key)) && adapter != null) {
+      rebuildMenuItems();
       updateNightModeBar();
     }
   }
@@ -1046,15 +1067,8 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
   public void onProxyAvailabilityChanged (boolean isAvailable) {
     if (this.proxyAvailable != isAvailable) {
       this.proxyAvailable = isAvailable;
-      if (!MoexConfig.isDrawerItemVisible(MoexConfig.DRAWER_ITEM_PROXY)) {
-        return;
-      }
-      if (isAvailable) {
-        int i = adapter.indexOfViewById(MoexConfig.isDrawerItemVisible(MoexConfig.DRAWER_ITEM_MOEX_SETTINGS) ? R.id.btn_moexSettings : R.id.btn_settings);
-        adapter.addItem(i + 1, proxyItem);
-      } else {
-        int i = adapter.indexOfViewById(R.id.btn_proxy);
-        adapter.removeItem(i);
+      if (MoexConfig.isDrawerItemVisible(MoexConfig.DRAWER_ITEM_PROXY)) {
+        rebuildMenuItems();
       }
     }
   }

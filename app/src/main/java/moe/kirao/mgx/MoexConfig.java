@@ -15,6 +15,9 @@ import org.thunderdog.challegram.unsorted.Settings;
 
 import java.io.File;
 import java.io.FileNotFoundException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import me.vkryl.core.MathUtils;
@@ -69,6 +72,7 @@ public class MoexConfig {
   public static final String KEY_KEEP_ALIVE_SERVICE = "keep_alive_service";
   private static final String KEY_KEEP_ALIVE_SERVICE_STARTED = "keep_alive_service_started";
   public static final String KEY_DRAWER_ITEMS = "drawer_items";
+  public static final String KEY_DRAWER_ORDER = "drawer_order";
 
   public static final int START_WITH_FRONT = 0;
   public static final int START_WITH_REAR = 1;
@@ -119,9 +123,14 @@ public class MoexConfig {
   public static final int DRAWER_ITEM_PROXY = 1 << 7;
   public static final int DRAWER_ITEM_HELP = 1 << 8;
   public static final int DRAWER_ITEM_NIGHT_MODE = 1 << 9;
+  public static final int DRAWER_ITEM_SETTINGS = 1 << 10;
   public static final int DRAWER_ITEMS_DEFAULT =
     DRAWER_ITEM_CONTACTS | DRAWER_ITEM_ARCHIVE | DRAWER_ITEM_CALLS | DRAWER_ITEM_SAVED_MESSAGES |
     DRAWER_ITEM_PROXY | DRAWER_ITEM_HELP | DRAWER_ITEM_NIGHT_MODE;
+  private static final int[] DRAWER_ORDER_DEFAULT = {
+    DRAWER_ITEM_PROFILE, DRAWER_ITEM_CONTACTS, DRAWER_ITEM_CALLS, DRAWER_ITEM_ARCHIVE, DRAWER_ITEM_SAVED_MESSAGES,
+    DRAWER_ITEM_QR_LOGIN, DRAWER_ITEM_SETTINGS, DRAWER_ITEM_MOEX_SETTINGS, DRAWER_ITEM_PROXY, DRAWER_ITEM_HELP
+  };
 
   public static boolean disableCameraButton = instance().getBoolean(KEY_DISABLE_CAMERA_BUTTON, false);
   public static boolean disableRecordButton = instance().getBoolean(KEY_DISABLE_RECORD_BUTTON, false);
@@ -541,7 +550,45 @@ public class MoexConfig {
   }
 
   public static boolean isDrawerItemVisible (int item) {
-    return (drawerItems & item) != 0;
+    return item == DRAWER_ITEM_SETTINGS || (drawerItems & item) != 0;
+  }
+
+  public int[] getDrawerOrder () {
+    int[] order = config.getIntArray(KEY_DRAWER_ORDER);
+    return order != null ? mergeDrawerOrder(order, DRAWER_ORDER_DEFAULT) : DRAWER_ORDER_DEFAULT.clone();
+  }
+
+  public void setDrawerOrder (int[] order) {
+    int[] newOrder = mergeDrawerOrder(order, getDrawerOrder());
+    if (Arrays.equals(newOrder, DRAWER_ORDER_DEFAULT)) {
+      remove(KEY_DRAWER_ORDER);
+    } else {
+      config.putIntArray(KEY_DRAWER_ORDER, newOrder);
+    }
+    notifyClientListeners(KEY_DRAWER_ORDER, newOrder, null);
+  }
+
+  private static int[] mergeDrawerOrder (int[] order, int[] reference) {
+    List<Integer> referenceItems = new ArrayList<>(reference.length);
+    for (int item : reference) {
+      referenceItems.add(item);
+    }
+    List<Integer> items = new ArrayList<>(reference.length);
+    for (int item : order) {
+      if (referenceItems.contains(item) && !items.contains(item)) {
+        items.add(item);
+      }
+    }
+    for (int i = 0; i < reference.length; i++) {
+      if (!items.contains(reference[i])) {
+        items.add(Math.min(i, items.size()), reference[i]);
+      }
+    }
+    int[] result = new int[items.size()];
+    for (int i = 0; i < result.length; i++) {
+      result[i] = items.get(i);
+    }
+    return result;
   }
 
   public void toggleDrawerItem (int item) {
