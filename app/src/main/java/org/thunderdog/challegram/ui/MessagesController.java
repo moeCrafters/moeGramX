@@ -296,6 +296,7 @@ import tgx.td.data.MessageWithProperties;
 import tgx.td.ui.TdUi;
 import moe.kirao.mgx.MoexConfig;
 import moe.kirao.mgx.ui.MessageDetailsController;
+import moe.kirao.mgx.utils.MediaPlatformUtils;
 import moe.kirao.mgx.utils.SystemUtils;
 
 public class MessagesController extends ViewController<MessagesController.Arguments> implements
@@ -4929,13 +4930,14 @@ public class MessagesController extends ViewController<MessagesController.Argume
   private void patchUsedEmojiPacks (PopupLayout layout, MessageContext messageContext) {
     TGMessage message = messageContext.message;
     long[] emojiPackIds = message.getUniqueEmojiPackIdList();
-    if (emojiPackIds.length == 0) {
+    TdApi.FormattedText platformText = MediaPlatformUtils.getPlatformText(message.getMessage().content);
+    if (emojiPackIds.length == 0 && platformText == null) {
       return;
     }
 
     OptionsLayout optionsLayout = (OptionsLayout) layout.getChildAt(1);
     EmojiPacksInfoView emojiPacksInfoView = new EmojiPacksInfoView(layout.getContext(), this, tdlib);
-    emojiPacksInfoView.update(message.getFirstEmojiId(), emojiPackIds, new ClickableSpan() {
+    emojiPacksInfoView.update(message.getFirstEmojiId(), emojiPackIds, platformText, new ClickableSpan() {
       @Override
       public void onClick (@NonNull View widget) {
         cancelSheduledKeyboardOpeningAndHideAllKeyboards();

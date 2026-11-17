@@ -159,4 +159,5 @@
   <string name="ResumeAll">Resume all</string>
   <string name="RemoveFromDownloads">Remove from downloads</string>
   <string name="ClearDownloadsList">Clear download list</string>
+  <string name="PhotoSentFrom">Photo sent from %1$s</string>
 </resources>
