@@ -152,4 +152,5 @@
   <string name="ChannelBottomBarInfo">Choose the action shown at the bottom of channels. If it isn\'t available, Discuss, Direct Messages or Mute is shown instead.</string>
   <string name="CollapseBottomBarOnScroll">Collapse on scroll</string>
   <string name="StaticBottomBar">Static bar</string>
+  <string name="NoOtherTelegramApp">No other Telegram app is installed</string>
 </resources>

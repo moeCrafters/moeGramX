@@ -8705,7 +8705,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       return valueOfError(context, msg, t);
     }
     String unsupportedText = Lang.getString(unsupportedStringRes);
-    TGMessageText text = new TGMessageText(context, msg, new TdApi.FormattedText(unsupportedText, new TdApi.TextEntity[]{
+    TGMessageText text = new TGMessageUnsupported(context, msg, new TdApi.FormattedText(unsupportedText, new TdApi.TextEntity[]{
       new TdApi.TextEntity(0, unsupportedText.length(), new TdApi.TextEntityTypeItalic())
     }));
     text.addMessageFlags(FLAG_UNSUPPORTED);
