@@ -556,6 +556,7 @@ public class FileProgressComponent implements TdlibFilesManager.FileListener, Fa
           runOnUiThreadOptional(c, defaultOpen);
           return true;
         }
+        tdlib.files().addFileToDownloads(file, chatId, messageId, TdlibFilesManager.PRIORITY_USER_REQUEST_DOWNLOAD);
         tdlib.files().downloadFile(file, TdlibFilesManager.PRIORITY_USER_REQUEST_DOWNLOAD, (downloadedFile, error) -> {
           if (error != null) {
             UI.showError(error);
@@ -786,7 +787,7 @@ public class FileProgressComponent implements TdlibFilesManager.FileListener, Fa
     switch (currentState) {
       case TdlibFilesManager.STATE_PAUSED: {
         if (file != null) {
-          tdlib.files().downloadFile(file);
+          tdlib.files().downloadMessageFile(file, chatId, messageId, TdlibFilesManager.PRIORITY_USER_REQUEST_DOWNLOAD);
           return true;
         }
         break;
@@ -1604,7 +1605,7 @@ public class FileProgressComponent implements TdlibFilesManager.FileListener, Fa
   }
 
   public boolean downloadAutomatically (@Nullable TdApi.ChatType chatType) {
-    return file != null && tdlib.files().downloadAutomatically(file, chatType, fileType, currentState == TdlibFilesManager.STATE_PAUSED);
+    return file != null && tdlib.files().downloadAutomatically(file, chatType, fileType, currentState == TdlibFilesManager.STATE_PAUSED, chatId, messageId);
   }
 
   public void pauseDownload (boolean weak) {

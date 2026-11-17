@@ -54,6 +54,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import me.vkryl.core.ObjectUtils;
+import me.vkryl.core.StringUtils;
 import me.vkryl.core.lambda.RunnableBool;
 import me.vkryl.core.lambda.RunnableData;
 import me.vkryl.core.reference.ReferenceIntMap;
@@ -77,6 +78,7 @@ public class TdlibFilesManager implements GlobalConnectionListener {
   public static final int PRIORITY_PERSISTENT_IMAGE = 1;
   public static final int PRIORITY_GIFS = 1;
   public static final int PRIORITY_FILE_GENERATION = 1;
+  public static final int PRIORITY_AUTOMATIC_DOWNLOAD = 1;
 
   public static final int PRIORITY_SELF_EMOJI_STATUS = 3;
   public static final int PRIORITY_SELF_EMOJI_STATUS_THUMBNAIL = 4;
@@ -664,10 +666,10 @@ public class TdlibFilesManager implements GlobalConnectionListener {
 
   // Automatic media download
 
-  public boolean downloadAutomatically (@NonNull TdApi.File file, @Nullable TdApi.ChatType chat, @MediaDownloadType int mediaType, boolean force) {
+  public boolean downloadAutomatically (@NonNull TdApi.File file, @Nullable TdApi.ChatType chat, @MediaDownloadType int mediaType, boolean force, long chatId, long messageId) {
     synchronized (this) {
       if (canAutomaticallyDownload(file, mediaType, chat) && (!TD.isFileLoaded(file) || force)) {
-        downloadFile(file);
+        downloadMessageFile(file, chatId, messageId, PRIORITY_AUTOMATIC_DOWNLOAD);
         return true;
       }
     }
@@ -805,6 +807,35 @@ public class TdlibFilesManager implements GlobalConnectionListener {
     }
   }
 
+  public void downloadMessageFile (@NonNull TdApi.File file, long chatId, long messageId, @IntRange(from = 1, to = 32) int downloadsPriority) {
+    addFileToDownloads(file, chatId, messageId, downloadsPriority);
+    downloadFile(file);
+  }
+
+  public void addFileToDownloads (@NonNull TdApi.File file, long chatId, long messageId, @IntRange(from = 1, to = 32) int priority) {
+    if (chatId == 0 || messageId == 0 || TD.isFileLoaded(file) || file.local.isDownloadingActive || hasPendingOperation(file.id)) {
+      return;
+    }
+    tdlib.send(new TdApi.GetMessage(chatId, messageId), (message, error) -> {
+      if (message == null || !message.canBeSaved || message.sendingState != null) {
+        return;
+      }
+      switch (message.content.getConstructor()) {
+        case TdApi.MessageDocument.CONSTRUCTOR:
+        case TdApi.MessageAudio.CONSTRUCTOR:
+        case TdApi.MessageVideo.CONSTRUCTOR: {
+          TdApi.AddFileToDownloads add = new TdApi.AddFileToDownloads(file.id, chatId, messageId, priority);
+          tdlib.send(new TdApi.ToggleDownloadIsPaused(file.id, false), (ok, toggleError) -> {
+            if (toggleError != null && toggleError.code == 400 && "Can't find file".equals(toggleError.message)) {
+              tdlib.client().send(add, tdlib.silentHandler());
+            }
+          });
+          break;
+        }
+      }
+    });
+  }
+
   public void isFileLoadedAndExists (TdApi.File file, RunnableBool after) {
     tdlib.executeOnTdlibThread(() -> {
       boolean loadedAndExists = TD.isFileLoadedAndExists(file);
@@ -820,6 +851,7 @@ public class TdlibFilesManager implements GlobalConnectionListener {
       if (pendingOperation != OPERATION_NONE) {
         if (byUserRequest) {
           manuallyCancelledFiles.add(fileId);
+          tdlib.client().send(new TdApi.ToggleDownloadIsPaused(fileId, true), tdlib.silentHandler());
         }
         cancelDownloadOrUploadFileInternal(fileId, pendingOperation, weak);
         tdlib.context().player().stopPlaybackIfPlaying(fileId);
@@ -827,6 +859,40 @@ public class TdlibFilesManager implements GlobalConnectionListener {
       }
     }
     return false;
+  }
+
+  public void pauseDownloadByUser (int fileId) {
+    if (!cancelDownloadOrUploadFile(fileId, false, true)) {
+      synchronized (this) {
+        manuallyCancelledFiles.add(fileId);
+      }
+      tdlib.client().send(new TdApi.ToggleDownloadIsPaused(fileId, true), tdlib.silentHandler());
+    }
+  }
+
+  public void resumeDownloadByUser (int fileId) {
+    synchronized (this) {
+      manuallyCancelledFiles.remove(fileId);
+    }
+    tdlib.client().send(new TdApi.ToggleDownloadIsPaused(fileId, false), tdlib.silentHandler());
+  }
+
+  void loadPausedDownloads (String offset) {
+    tdlib.send(new TdApi.SearchFileDownloads("", true, false, offset, 100), (found, error) -> {
+      if (found == null) {
+        return;
+      }
+      synchronized (this) {
+        for (TdApi.FileDownload download : found.files) {
+          if (download.isPaused) {
+            manuallyCancelledFiles.add(download.fileId);
+          }
+        }
+      }
+      if (found.files.length > 0 && !StringUtils.isEmpty(found.nextOffset)) {
+        loadPausedDownloads(found.nextOffset);
+      }
+    });
   }
 
   public boolean hasPendingOperation (int fileId) {

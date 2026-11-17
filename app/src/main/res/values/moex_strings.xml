@@ -153,4 +153,10 @@
   <string name="CollapseBottomBarOnScroll">Collapse on scroll</string>
   <string name="StaticBottomBar">Static bar</string>
   <string name="NoOtherTelegramApp">No other Telegram app is installed</string>
+  <string name="DownloadsActive">Downloading</string>
+  <string name="RecentlyDownloaded">Recently downloaded</string>
+  <string name="PauseAll">Pause all</string>
+  <string name="ResumeAll">Resume all</string>
+  <string name="RemoveFromDownloads">Remove from downloads</string>
+  <string name="ClearDownloadsList">Clear download list</string>
 </resources>

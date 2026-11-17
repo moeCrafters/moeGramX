@@ -1309,6 +1309,7 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
       }
       case Status.READY: {
         setLoggingOut(false);
+        files().loadPausedDownloads("");
         break;
       }
       default:
@@ -7366,6 +7367,7 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
     cachedReactions.clear();
     activeEmojiReactions = null;
     closeBirthdayUsers = null;
+    fileDownloads = null;
   }
 
   private void resetOptions () {
@@ -9043,8 +9045,15 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
     listeners.updateFileDownload(update);
   }
 
+  private volatile @Nullable TdApi.UpdateFileDownloads fileDownloads;
+
+  public @Nullable TdApi.UpdateFileDownloads fileDownloads () {
+    return fileDownloads;
+  }
+
   @TdlibThread
   private void updateFileDownloads (TdApi.UpdateFileDownloads update) {
+    fileDownloads = update;
     listeners.updateFileDownloads(update);
   }
 

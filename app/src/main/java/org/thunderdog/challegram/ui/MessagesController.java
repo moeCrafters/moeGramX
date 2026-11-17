@@ -200,6 +200,7 @@ import org.thunderdog.challegram.telegram.TGLegacyManager;
 import org.thunderdog.challegram.telegram.Tdlib;
 import org.thunderdog.challegram.telegram.TdlibAccount;
 import org.thunderdog.challegram.telegram.TdlibCache;
+import org.thunderdog.challegram.telegram.TdlibFilesManager;
 import org.thunderdog.challegram.telegram.TdlibManager;
 import org.thunderdog.challegram.telegram.TdlibSettingsManager;
 import org.thunderdog.challegram.telegram.TdlibUi;
@@ -5994,7 +5995,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
         }
         TdApi.File file = TD.getFile(selectedMessage);
         if (file != null && !file.local.isDownloadingActive && !file.local.isDownloadingCompleted) {
-          tdlib.files().downloadFile(file);
+          tdlib.files().downloadMessageFile(file, selectedMessage.getChatId(), selectedMessage.getId(), TdlibFilesManager.PRIORITY_USER_REQUEST_DOWNLOAD);
         }
         return true;
       } else if (id == R.id.btn_pauseFile) {

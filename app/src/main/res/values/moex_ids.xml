@@ -109,4 +109,9 @@
   <item name="btn_stickerTimeBelow" type="id" />
   <item name="btn_stickerTimeBeside" type="id" />
   <item name="btn_crashReports" type="id" />
+  <item name="menu_btn_downloads" type="id" />
+  <item name="controller_downloads" type="id" />
+  <item name="btn_pauseAllDownloads" type="id" />
+  <item name="btn_clearRecentDownloads" type="id" />
+  <item name="btn_removeFromDownloads" type="id" />
 </resources>
