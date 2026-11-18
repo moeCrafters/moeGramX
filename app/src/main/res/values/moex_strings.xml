@@ -162,4 +162,5 @@
   <string name="PhotoSentFrom">Photo sent from %1$s</string>
   <string name="DrawerItems">Side menu items</string>
   <string name="DrawerSettingsLocked">Settings always stays in the side menu</string>
+  <string name="ScanQRFullSubtitleLink">Scan the QR code to log in or open a link.</string>
 </resources>

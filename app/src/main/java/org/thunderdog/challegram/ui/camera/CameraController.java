@@ -130,12 +130,14 @@ public class CameraController extends ViewController<Void> implements CameraDele
   private boolean qrCodeConfirmed;
   private int qrSubtitleRes;
   private boolean qrModeDebug;
+  private boolean qrAcceptLinks;
   private @AvatarPickerMode int avatarPickerMode = AvatarPickerMode.NONE;
 
-  public void setQrListener (@Nullable QrCodeListener qrCodeListener, @StringRes int subtitleRes, boolean qrModeDebug) {
+  public void setQrListener (@Nullable QrCodeListener qrCodeListener, @StringRes int subtitleRes, boolean qrModeDebug, boolean qrAcceptLinks) {
     this.qrCodeListener = qrCodeListener;
     this.qrSubtitleRes = subtitleRes;
     this.qrModeDebug = qrModeDebug;
+    this.qrAcceptLinks = qrAcceptLinks;
     if (this.cameraMode == MODE_QR && rootLayout != null) {
       rootLayout.setQrModeSubtitle(subtitleRes);
       rootLayout.setQrMode(true, qrModeDebug);
@@ -1616,7 +1618,7 @@ public class CameraController extends ViewController<Void> implements CameraDele
 
   @Override
   public void onQrCodeFound (String qrCodeData, @Nullable RectF boundingBox, int height, int width, int rotation, boolean isLegacyZxing) {
-    if (qrCodeListener != null && !qrCodeData.isEmpty() && (qrCodeData.startsWith("tg://") || qrCodeData.startsWith(context.currentTdlib().tMeUrl())) && !qrCodeConfirmed) {
+    if (qrCodeListener != null && !qrCodeData.isEmpty() && (qrCodeData.startsWith("tg://") || qrCodeData.startsWith(context.currentTdlib().tMeUrl()) || (qrAcceptLinks && Strings.isValidLink(qrCodeData))) && !qrCodeConfirmed) {
       savedQrCodeData = qrCodeData;
       rootLayout.setQrCorner(boundingBox, height, width, rotation, isLegacyZxing);
     }

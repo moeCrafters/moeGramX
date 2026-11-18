@@ -1107,16 +1107,20 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
 
   private void openQrLoginScanner () {
     Tdlib tdlib = context.currentTdlib();
-    close(0f, () -> context.navigation().getCurrentStackItem().openInAppCamera(new CameraOpenOptions().ignoreAnchor(true).noTrace(true).allowSystem(false).optionalMicrophone(true).mode(CameraController.MODE_QR).qrCodeListener(qrCode -> {
-      if (!qrCode.startsWith("tg://")) return;
-      tdlib.send(new TdApi.GetInternalLinkType(qrCode), (linkType, error) -> {
-        if (linkType != null && linkType.getConstructor() == TdApi.InternalLinkTypeQrCodeAuthentication.CONSTRUCTOR) {
-          tdlib.confirmQrCodeAuthentication(qrCode, session ->
-            UI.showCustomToast(Lang.getStringSecure(session.isPasswordPending ? R.string.ScanQRAuthorizedToastPasswordPending : R.string.ScanQRAuthorizedToast, Lang.boldCreator(), session.applicationName), Toast.LENGTH_LONG, 0),
-            UI::showError);
-        }
-      });
-    })));
+    close(0f, () -> {
+      ViewController<?> c = context.navigation().getCurrentStackItem();
+      c.openInAppCamera(new CameraOpenOptions().ignoreAnchor(true).noTrace(true).allowSystem(false).optionalMicrophone(true).mode(CameraController.MODE_QR).qrModeSubtitle(R.string.ScanQRFullSubtitleLink).qrAcceptLinks(true).qrCodeListener(qrCode ->
+        tdlib.send(new TdApi.GetInternalLinkType(qrCode), (linkType, error) -> {
+          if (linkType != null && linkType.getConstructor() == TdApi.InternalLinkTypeQrCodeAuthentication.CONSTRUCTOR) {
+            tdlib.confirmQrCodeAuthentication(qrCode, session ->
+              UI.showCustomToast(Lang.getStringSecure(session.isPasswordPending ? R.string.ScanQRAuthorizedToastPasswordPending : R.string.ScanQRAuthorizedToast, Lang.boldCreator(), session.applicationName), Toast.LENGTH_LONG, 0),
+              UI::showError);
+          } else {
+            runOnUiThreadOptional(() -> tdlib.ui().openUrl(c, qrCode, new TdlibUi.UrlOpenParameters().requireOpenPrompt()));
+          }
+        })
+      ));
+    });
   }
 
   private void openContacts () {
