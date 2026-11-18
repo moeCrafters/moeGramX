@@ -2199,7 +2199,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
         );
       }
 
-      int right = pTicksLeft - (shouldShowTicks() ? Icons.getSingleTickWidth() + Screen.dp(2.5f) : 0); //needMetadata ? pTimeLeft - Screen.dp(4f) : pTicksLeft;
+      int right = pTicksLeft - (shouldShowTicks() || isSending() ? Icons.getSingleTickWidth() + Screen.dp(2.5f) : 0); //needMetadata ? pTimeLeft - Screen.dp(4f) : pTicksLeft;
       if (needDrawChannelIconInHeader() && hAuthorNameT != null) {
         right -= isChannelHeaderCounter.getScaledWidth(Screen.dp(1));
       }
@@ -2244,8 +2244,10 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
         if (getViewCountMode() == VIEW_COUNT_MAIN) {
           shareCounter.draw(c, right, top, Gravity.RIGHT, 1f, view, getTimePartIconColorId());
           right -= shareCounter.getScaledWidth(Screen.dp(COUNTER_ICON_MARGIN + COUNTER_ADD_MARGIN));
-          viewCounter.draw(c, right, top, Gravity.RIGHT, 1f, view, getTimePartIconColorId());
-          right -= viewCounter.getScaledWidth(Screen.dp(COUNTER_ICON_MARGIN + COUNTER_ADD_MARGIN));
+          if (!isSending()) {
+            viewCounter.draw(c, right, top, Gravity.RIGHT, 1f, view, getTimePartIconColorId());
+            right -= viewCounter.getScaledWidth(Screen.dp(COUNTER_ICON_MARGIN + COUNTER_ADD_MARGIN));
+          }
         }
       }
 
@@ -3461,7 +3463,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     int totalMaxWidth = currentWidth - xContentLeft - Screen.dp(4f);
     int max = totalMaxWidth - timePaddingRight - pTimeWidth;
 
-    if (shouldShowTicks()) {
+    if (shouldShowTicks() || isSending()) {
       max -= Screen.dp(3f) + Icons.getSingleTickWidth() + Screen.dp(3f);
     }
 
