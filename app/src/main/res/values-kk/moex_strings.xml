@@ -13,10 +13,8 @@
   <string name="DisableCommandsButton">Бұйрықта</string>
   <string name="DisableCameraButton">Камера</string>
   <string name="DisableRecordButton">Медия</string>
-  <string name="MoexChatsSettings">Чат баптаулары</string>
   <string name="MoexStickersCount">Стикер\'лер</string>
   <string name="DisableStickerTimestamp">Стикер үстінде уақытты көрсетпе</string>
-  <string name="RoundedStickers">Стикер\'лерді бауырсақтандыру</string>
   <string name="DrawerOptions">Шеткі панел баптаулар</string>
   <string name="hidePhoneNumber">Нөмірімді жасыру</string>
   <string name="ExperimentalOptions">Сынақ баптаулар</string>
@@ -26,7 +24,6 @@
   <string name="MoexAbout">moeGramX туралы</string>
   <string name="MoexAboutText" formatted="true">**moeGram X** — сүкімді, мүмкіндіктерге бай, бастпақы ресми Telegram TDlib негізінде құрылған эксперемент\'алдық клиент. 
 Кейбір мүмкіндіктерді қолданудан мәселелер тапсаныз не жәй әңгімелескініз келсе, Біздің талқы тобымызға қосылыңыз!</string>
-  <string name="IncreaseRecents">Соңғы стикер\'лер тізімін кеңейту</string>
   <string name="hideMessagesBadge">\"Оқылмады\" белгісін жасыру</string>
   <string name="MoexCuteSettings">Кішкентай тәттім ұзын жол өтті ~</string>
   <string name="changeSizeLimit">Сурет сапасы</string>
@@ -49,7 +46,7 @@
   <string name="Date">Күні</string>
   <string name="SetId">Автор\'ы</string>
   <string name="FilePath">Жазба орны</string>
-  <string name="FileSize">Жазба өлшемі</string>
+  <string name="FileSize">Өлшемі</string>
   <string name="SenderId">Жіберуші</string>
   <string name="FileRes">Жазба сапасы</string>
   <string name="FileSongName">Ән атауы</string>

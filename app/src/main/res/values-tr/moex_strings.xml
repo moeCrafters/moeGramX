@@ -13,10 +13,8 @@
   <string name="DisableCommandsButton">Komutlar</string>
   <string name="DisableCameraButton">Kamera</string>
   <string name="DisableRecordButton">Medya</string>
-  <string name="MoexChatsSettings">Sohbet Seçenekleri</string>
   <string name="MoexStickersCount">Çıkartmalar</string>
   <string name="DisableStickerTimestamp">Çıkartmalarda zamanı gizle</string>
-  <string name="RoundedStickers">Yuvarlak çıkartmalar</string>
   <string name="DrawerOptions">Drawer seçenekleri</string>
   <string name="hidePhoneNumber">Telefon numarasını gizle</string>
   <string name="ExperimentalOptions">Deneysel Seçenekler</string>
@@ -26,7 +24,6 @@
   <string name="MoexAbout">Hakkında</string>
   <string name="MoexAboutText" formatted="true">**moeGramX** — resmi kaynaklara ve TDlib\'e dayalı sevimli, zengin özelliklere sahip biraz deneysel bir istemcidir. Bazı özellikler önermekten, sorunları bildirmekten veya Tartışma grubumuzda sohbet etmekten çekinmeyin!</string>
   <string name="HideCameraButtonInfo">Kamera tuşunu gizleme özelliği aynı zamanda ekleme menüsünün altına bir kamera tuşu ekler</string>
-  <string name="IncreaseRecents">Son kullanılan çıkartmalar sayısını arttır</string>
   <string name="hideMessagesBadge">Okunmamış mesajlar etiketini gizle</string>
   <string name="MoexCuteSettings">Bir küçük moe uzun bir yol kateder ~</string>
   <string name="changeSizeLimit">Fotoğraf çözünürlüğü</string>

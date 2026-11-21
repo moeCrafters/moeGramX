@@ -18,7 +18,6 @@
   <string name="DisableCommandsButton">Commands</string>
   <string name="DisableCameraButton">Camera</string>
   <string name="DisableRecordButton">Media</string>
-  <string name="MoexChatsSettings">Chats options</string>
   <string name="MoexStickersCount">Stickers</string>
   <string name="DisableStickerTimestamp">Hide time on stickers</string>
   <string name="DrawerOptions">Drawer appearance</string>

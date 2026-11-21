@@ -13,10 +13,8 @@
   <string name="DisableCommandsButton">命令</string>
   <string name="DisableCameraButton">相机</string>
   <string name="DisableRecordButton">媒体</string>
-  <string name="MoexChatsSettings">聊天选项</string>
   <string name="MoexStickersCount">贴纸</string>
   <string name="DisableStickerTimestamp">隐藏贴纸发送时间</string>
-  <string name="RoundedStickers">圆形贴纸</string>
   <string name="DrawerOptions">界面选项</string>
   <string name="hidePhoneNumber">隐藏我的电话号码</string>
   <string name="ExperimentalOptions">实验性选项</string>
@@ -26,7 +24,6 @@
   <string name="MoexAbout">关于</string>
   <string name="MoexAboutText" formatted="true">**moeGramX** — 是一款基于官方源代码和 TDlib 的可爱且功能丰富的实验性客户端。欢迎您提出功能建议，报告问题，或在我们的讨论组聊天！</string>
   <string name="HideCameraButtonInfo">隐藏相机按钮依旧会将相机按钮添加到附件菜单底部。</string>
-  <string name="IncreaseRecents">增加更多的最近贴纸</string>
   <string name="hideMessagesBadge">隐藏未读消息数</string>
   <string name="MoexCuteSettings">一点点可爱可以产生很大的影响 ~</string>
   <string name="changeSizeLimit">发送图片分辨率</string>
@@ -87,4 +84,7 @@
   <string name="ProxyAlertCheck">检查</string>
   <string name="moex_birthdayBarSubtitle">今天生日</string>
   <string name="moex_birthdaysTodayTitle">%1$d 今天生日</string>
+  <string name="AddToProfile">添加到个人资料</string>
+  <string name="RemoveFromProfile">从个人资料中移除</string>
+  <string name="ProfileChannel">个人资料频道</string>
 </resources>

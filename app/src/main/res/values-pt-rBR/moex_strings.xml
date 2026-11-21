@@ -13,10 +13,8 @@
   <string name="DisableCommandsButton">Comandos</string>
   <string name="DisableCameraButton">Câmera</string>
   <string name="DisableRecordButton">Mídia</string>
-  <string name="MoexChatsSettings">Opções de conversas</string>
   <string name="MoexStickersCount">Stickers</string>
   <string name="DisableStickerTimestamp">Ocultar horário nos Stickers</string>
-  <string name="RoundedStickers">Stickers arredondados</string>
   <string name="DrawerOptions">Opções do menu lateral</string>
   <string name="hidePhoneNumber">Ocultar número do telefone</string>
   <string name="ExperimentalOptions">Opções experimentais</string>
@@ -26,7 +24,6 @@
   <string name="MoexAbout">Sobre</string>
   <string name="MoexAboutText" formatted="true">**moeGramX** — é um recurso bonito rico em um pouco experimental com base nas fontes oficiais e TDlib. Sinta-se à vontade para sugerir alguns recursos, relatar problemas ou apenas conversar no nosso grupo de discussões!</string>
   <string name="HideCameraButtonInfo">Ocultar a opção do botão da câmera também adiciona um botão da câmera ao menu de anexo</string>
-  <string name="IncreaseRecents">Aumentar stickers recentes</string>
   <string name="hideMessagesBadge">Ocultar emblema de mensagens não lidas</string>
   <string name="MoexCuteSettings">Uma lua vai de um longo caminho ~</string>
   <string name="changeSizeLimit">Resolução da foto</string>
@@ -87,4 +84,7 @@
   <string name="ProxyAlertCheck">verificar</string>
   <string name="moex_birthdayBarSubtitle">Aniversário hoje</string>
   <string name="moex_birthdaysTodayTitle">%1$d aniversários hoje</string>
+  <string name="AddToProfile">Adicionar ao Perfil</string>
+  <string name="RemoveFromProfile">Remover do Perfil</string>
+  <string name="ProfileChannel">Canal de Perfil</string>
 </resources>
