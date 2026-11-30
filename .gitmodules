@@ -162,4 +162,10 @@
 	path = app/jni/third_party/libprisma
 	url = https://github.com/TelegramMessenger/libprisma
 	shallow = true
-  branch = master
+	branch = master
+[submodule "app/jni/plugins/quickjs"]
+	path = app/jni/plugins/quickjs
+	url = https://github.com/quickjs-ng/quickjs
+[submodule "app/jni/plugins/lsplant"]
+	path = app/jni/plugins/lsplant
+	url = https://github.com/LSPosed/LSPlant

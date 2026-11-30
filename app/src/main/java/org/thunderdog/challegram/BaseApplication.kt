@@ -60,6 +60,15 @@ class BaseApplication : TgxApplication(), Configuration.Provider {
 
     AppContext.init(applicationContext)
 
+    try {
+      moe.kirao.mgx.plugins.PluginManager.instance().init(applicationContext)
+      if (!moe.kirao.mgx.plugins.PluginManager.consumeSafeModeOnce()) {
+        moe.kirao.mgx.plugins.PluginManager.instance().startEnabledPlugins()
+      }
+    } catch (t: Throwable) {
+      android.util.Log.e("PluginManager", "Failed to initialize plugin engine", t)
+    }
+
     if (!BuildConfig.EXPERIMENTAL) {
       val deviceTokenRetriever = DeviceTokenRetrieverInstance.get()
       TelegramXExtension.configure(this, deviceTokenRetriever)
