@@ -14,6 +14,10 @@
   <item name="btn_moexSettings" type="id" />
   <item name="btn_disableStickerTimestamp" type="id" />
   <item name="btn_chatId" type="id" />
+  <item name="btn_plugins" type="id" />
+  <item name="controller_plugins" type="id" />
+  <item name="btn_installPlugin" type="id" />
+  <item name="btn_safeModeStart" type="id" />
   <item name="btn_hidePhone" type="id" />
   <item name="btn_enableFeaturesButton" type="id" />
   <item name="btn_showIdProfile" type="id" />

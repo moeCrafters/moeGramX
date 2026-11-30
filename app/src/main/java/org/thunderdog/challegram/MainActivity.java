@@ -128,6 +128,14 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
     super.onCreate(savedInstanceState);
 
     Log.i("MainActivity.onCreate");
+    // mgx plugin engine safe mode launcher shortcut
+    try {
+      Intent i = getIntent();
+      if (i != null && "moe.kirao.mgx.SAFE_MODE".equals(i.getAction())) {
+        moe.kirao.mgx.plugins.PluginManager.requestSafeModeRestart(this);
+        return;
+      }
+    } catch (Throwable ignored) { }
 
     handler = new Handler(Looper.getMainLooper());
 
@@ -714,6 +722,12 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
   protected void onNewIntent (Intent intent) {
     super.onNewIntent(intent);
     String action = intent != null ? intent.getAction() : null;
+    if (action != null && action.equals("moe.kirao.mgx.SAFE_MODE")) {
+      try {
+        moe.kirao.mgx.plugins.PluginManager.requestSafeModeRestart(this);
+      } catch (Throwable ignored) { }
+      return;
+    }
     if (!StringUtils.isEmpty(action)) {
       handleIntent(action, intent, false);
     }

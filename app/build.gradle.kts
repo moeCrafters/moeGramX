@@ -519,6 +519,7 @@ android {
   buildFeatures {
     buildConfig = true
     resValues = true
+    prefab = true
   }
 
   flavorDimensions += "SDK"
@@ -565,6 +566,9 @@ android {
         )
         externalNativeBuild.cmake {
           targets += "tgxjni"
+          if (selectedMinSdk >= 21) {
+            targets += "qjsplugin"
+          }
           if (!variant.isLegacy) {
             targets += "tgcallsjni"
           }
@@ -974,6 +978,10 @@ dependencies {
   // TDLib: https://github.com/tdlib/td/blob/master/CHANGELOG.md
   implementation(project(":tdlib"))
   sinceLollipopImplementation(project(":tgcalls"))
+  implementation("org.lsposed.lsplant:lsplant:6.4")
+  implementation("com.bytedance.android:shadowhook:+")
+  implementation("org.lsposed.hiddenapibypass:hiddenapibypass:+")
+  implementation("org.tukaani:xz:1.10")
   implementation(project(":vkryl:core"))
   implementation(project(":vkryl:leveldb"))
   implementation(project(":vkryl:android"))

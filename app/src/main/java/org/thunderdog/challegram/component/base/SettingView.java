@@ -1037,6 +1037,13 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
     removeHelper.onSwipe();
   }
 
+  public void resetRemoveSwipe () {
+    if (removeHelper != null) {
+      removeHelper.reset();
+      invalidate();
+    }
+  }
+
   // Progress
 
   private ProgressComponent progressComponent;
