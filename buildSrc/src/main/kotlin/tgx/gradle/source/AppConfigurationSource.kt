@@ -125,6 +125,8 @@ abstract class AppConfigurationSource : ValueSource<ApplicationConfig, AppConfig
         apiId,
       telegramApiHash =
         apiHash,
+      googleMapsApiKey =
+        properties.getProperty("youtube.api_key", "").trim(),
       safetyNetToken =
         properties.getProperty("safetynet.api_key", "").takeIf {
           keystoreFilePath != null

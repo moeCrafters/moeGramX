@@ -431,6 +431,7 @@ android {
   }
 
   defaultConfig {
+    manifestPlaceholders["googleMapsApiKey"] = config.googleMapsApiKey
     applicationId = config.applicationId
     targetSdk = config.build.targetSdkVersion
     multiDexEnabled = true
