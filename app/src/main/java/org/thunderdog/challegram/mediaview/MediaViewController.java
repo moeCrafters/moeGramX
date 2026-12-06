@@ -89,6 +89,7 @@ import org.thunderdog.challegram.loader.ImageGalleryFile;
 import org.thunderdog.challegram.loader.ImageLoader;
 import org.thunderdog.challegram.loader.ImageReader;
 import org.thunderdog.challegram.loader.ImageReceiver;
+import org.thunderdog.challegram.loader.ImageStrictCache;
 import org.thunderdog.challegram.loader.Receiver;
 import org.thunderdog.challegram.loader.Watcher;
 import org.thunderdog.challegram.loader.WatcherReference;
@@ -147,6 +148,7 @@ import org.thunderdog.challegram.unsorted.Settings;
 import org.thunderdog.challegram.unsorted.Size;
 import org.thunderdog.challegram.util.HapticMenuHelper;
 import org.thunderdog.challegram.util.StringList;
+import org.thunderdog.challegram.util.text.BlockSwitches;
 import org.thunderdog.challegram.util.text.Text;
 import org.thunderdog.challegram.util.text.TextEntity;
 import org.thunderdog.challegram.v.MaxHeightScrollView;
@@ -729,6 +731,12 @@ public class MediaViewController extends ViewController<MediaViewController.Args
           @Override
           public void onWantsOpenTextFormattingKeyboard () {
             openEmojiKeyboard();
+          }
+
+          @Override
+          public boolean allowTranslation () {
+            return !ChatId.isSecret(getOutputChatId()) &&
+              !ChatId.isSecret(getArgumentsStrict().receiverChatId);
           }
         });
 
@@ -1539,6 +1547,7 @@ public class MediaViewController extends ViewController<MediaViewController.Args
 
   @Override
   public void onMediaChanged (int index, int estimatedTotalSize, MediaItem currentItem, boolean itemCountChanged) {
+    context().checkDisallowScreenshots();
     switch (mode) {
       case MODE_GALLERY: {
         checkView.setChecked(selectDelegate != null && selectDelegate.isMediaItemSelected(index, currentItem));
@@ -1746,7 +1755,9 @@ public class MediaViewController extends ViewController<MediaViewController.Args
 
   @Override
   public boolean shouldDisallowScreenshots () {
-    return mode == MODE_SECRET || !stack.getCurrent().canBeSaved() || super.shouldDisallowScreenshots();
+    MediaItem item = stack.getCurrent();
+    return mode == MODE_SECRET || !item.canBeSaved() || ChatId.isSecret(item.getSourceChatId()) ||
+      super.shouldDisallowScreenshots();
   }
 
   @Override
@@ -2373,6 +2384,10 @@ public class MediaViewController extends ViewController<MediaViewController.Args
   }
 
   private void addItems (long chatId, TdApi.MessageTopic topicId, long fromMessageId, int loadCount, TdApi.FoundChatMessages messages) {
+    if (inForceEditMode()) {
+      isLoading = false;
+      return;
+    }
     long messagesChatId = TD.getChatId(messages.messages);
     if (messagesChatId == 0) {
       messagesChatId = chatId;
@@ -4192,7 +4207,7 @@ public class MediaViewController extends ViewController<MediaViewController.Args
     if (index == -1) {
       return false;
     }
-    if (mediaView == null || mediaView.isMovingItem()) {
+    if (mediaView == null || mediaView.isMovingItem() || inForceEditMode()) {
       return false;
     }
     /*TODO?
@@ -4664,12 +4679,12 @@ public class MediaViewController extends ViewController<MediaViewController.Args
     }
 
     public void deleteItem (int indexInStack, MediaItem item) {
+      if (this.indexInStack > indexInStack) {
+        this.indexInStack--;
+      }
       int index = indexOf(item);
       if (index != -1) {
         items.remove(index);
-        if (this.indexInStack > indexInStack) {
-          this.indexInStack--;
-        }
         adapter.notifyItemRemoved(index);
         adapter.controller.thumbsRecyclerView.invalidateItemDecorations();
       }
@@ -5331,6 +5346,9 @@ public class MediaViewController extends ViewController<MediaViewController.Args
         MaxHeightScrollView scrollView = new MaxHeightScrollView(context);
         scrollView.setMaxHeight(Text.getLineHeight(TGMessage.getTextStyleProvider(), true) * 10 + Screen.dp(14f));
         scrollView.addView(captionWrap);
+        captionView.setCodeBlockWrapping(BlockSwitches.CODE_WRAPPING_DISABLED);
+        captionView.setCollapsedQuoteLineCount(Config.VIEWER_EXPANDABLE_QUOTE_COLLAPSED_LINE_COUNT);
+        captionView.setBlockSwitches(true, scrollView);
         scrollView.setAlpha(0f);
         scrollView.setBackgroundColor(Theme.getColor(ColorId.transparentEditor));
         scrollView.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
@@ -8693,10 +8711,23 @@ public class MediaViewController extends ViewController<MediaViewController.Args
     return forceEditModeOld_arguments != null;
   }
 
+  private int forceEditRequestId, closedForceEditRequestId;
+
+  private boolean canOpenForceEditMode (MediaItem requestedItem, int requestId) {
+    return !inForceEditMode() && !isDestroyed() && !popupView.isWindowHidden() &&
+      requestId > closedForceEditRequestId && stack.getCurrent() == requestedItem;
+  }
+
   private void openForceEditMode () {
-    ImageFile imageFile = stack.getCurrent().getTargetImage();
+    final MediaItem requestedItem = stack.getCurrent();
+    final int requestId = ++forceEditRequestId;
+    ImageFile imageFile = requestedItem.getTargetImage();
     U.toGalleryFile(new File(imageFile.getFilePath()), false, imageGalleryFile -> {
       if (imageGalleryFile == null) {
+        return;
+      }
+      if (!canOpenForceEditMode(requestedItem, requestId)) {
+        ImageStrictCache.instance().forget(imageGalleryFile);
         return;
       }
 
@@ -8848,6 +8879,10 @@ public class MediaViewController extends ViewController<MediaViewController.Args
   }
 
   private void closeForceEditMode () {
+    closedForceEditRequestId = forceEditRequestId;
+    if (sectionChangeAnimator != null && sectionChangeAnimator.isAnimating()) {
+      sectionChangeAnimator.forceFactor(1f);
+    }
     for (View v : forceEditMode_views) {
       contentView.removeView(v);
     }
@@ -9160,6 +9195,8 @@ public class MediaViewController extends ViewController<MediaViewController.Args
     }
     captionView.setHighlightColor(ColorUtils.alphaColor(0.2f, Theme.fillingTextSelectionColor()));
     captionView.setHighlightColor(getForcedTheme().getColor(ColorId.textSelectionHighlight));
+    captionView.setForcedTheme(getForcedTheme());
+    captionView.setOverMedia(true);
     // addThemeHighlightColorListener(captionView, ColorId.textSelectionHighlight);
     captionView.setMaxCodePointCount(tdlib.maxCaptionLength());
     captionView.setIgnoreCustomStuff(false);

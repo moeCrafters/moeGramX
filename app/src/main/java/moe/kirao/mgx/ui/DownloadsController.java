@@ -264,14 +264,14 @@ public class DownloadsController extends RecyclerViewController<Void> implements
       if (hasRunningDownloads()) {
         for (TdApi.FileDownload download : active) {
           if (!download.isPaused) {
-            tdlib.files().pauseDownloadByUser(download.fileId);
+            tdlib.files().pauseDownloadByUser(download);
           }
         }
         tdlib.client().send(new TdApi.ToggleAllDownloadsArePaused(true), tdlib.silentHandler());
       } else {
         for (TdApi.FileDownload download : active) {
           if (download.isPaused) {
-            tdlib.files().resumeDownloadByUser(download.fileId);
+            tdlib.files().resumeDownloadByUser(download);
           }
         }
         tdlib.client().send(new TdApi.ToggleAllDownloadsArePaused(false), tdlib.silentHandler());
@@ -295,9 +295,9 @@ public class DownloadsController extends RecyclerViewController<Void> implements
       }
       if (download.completeDate == 0) {
         if (download.isPaused) {
-          tdlib.files().resumeDownloadByUser(download.fileId);
+          tdlib.files().resumeDownloadByUser(download);
         } else {
-          tdlib.files().pauseDownloadByUser(download.fileId);
+          tdlib.files().pauseDownloadByUser(download);
         }
       } else if (result.getType() == InlineResult.TYPE_AUDIO) {
         tdlib.context().player().playPauseMessage(tdlib, result.getMessage(), null);
@@ -327,7 +327,7 @@ public class DownloadsController extends RecyclerViewController<Void> implements
           tdlib.ui().openMessage(this, download.message, new TdlibUi.UrlOpenParameters().tooltip(context().tooltipManager().builder(v)));
         } else if (id == R.id.btn_removeFromDownloads || id == R.id.btn_deleteFile) {
           if (download.completeDate == 0 && !download.isPaused) {
-            tdlib.files().pauseDownloadByUser(download.fileId);
+            tdlib.files().pauseDownloadByUser(download);
           }
           if (id == R.id.btn_deleteFile) {
             tdlib.context().player().stopPlaybackIfPlaying(download.fileId);

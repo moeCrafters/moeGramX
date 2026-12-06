@@ -154,9 +154,11 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
 
     tempSavedInstanceState = savedInstanceState;
     Intent intent = getIntent();
-    if (intent != null && (savedInstanceState != null ||
+    if (intent != null && (
+      (savedInstanceState != null && savedInstanceState.getBoolean(KEY_INTENT_HANDLED)) ||
       (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0)) {
-      Intents.removeCallBackToken(intent);
+      // Android makes it again with the intent that made its task, e.g. a share handled before
+      intent.setAction(null);
     }
 
     Crash crash = TdlibManager.instance().getRecoveryCrashInfo();
@@ -483,6 +485,7 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
   protected void onTdlibChanged () {
     Tdlib tdlib = currentTdlib();
     setShowOptimizing(tdlib.isOptimizing());
+    CallProblems.refresh(tdlib);
     tdlib.context().global().notifyResolvableProblemAvailabilityMightHaveChanged();
     updateCounter();
   }
@@ -877,7 +880,8 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
 
     if (Intents.ACTION_OPEN_CALL.equals(action)) {
       openCallController(intent.getBooleanExtra(Intents.KEY_OPEN_CHAT, false));
-      if (intent.getBooleanExtra(Intents.KEY_ANSWER_CALL, false)) {
+      if (intent.getBooleanExtra(Intents.KEY_ANSWER_CALL, false) &&
+        Intents.isCallBackTrusted(intent)) {
         // Only a resumed activity asks for the microphone, and an intent comes before onResume
         if (getActivityState() == UI.State.RESUMED) {
           answerIncomingCall(intent);
@@ -1201,12 +1205,18 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
     return BUNDLE_ITEM_PREFIX + index;
   }
 
+  private static final String KEY_INTENT_HANDLED = "intent_handled";
+
   @Override
   public void onSaveInstanceState (Bundle outState) {
     if (outState == null) {
       super.onSaveInstanceState(null);
       return;
     }
+
+    Intent intent = getIntent();
+    boolean intentHandled = intent == null || StringUtils.isEmpty(intent.getAction());
+    outState.putBoolean(KEY_INTENT_HANDLED, intentHandled);
 
     int stackSize = navigation != null ? navigation.getStackSize() : 0;
     if (stackSize > 1) {
@@ -1765,8 +1775,7 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
 
   @Override
   public void onResume () {
-    // Before the drawer and the screens read it on their resume
-    CallProblems.refresh(this);
+    CallProblems.refresh(tdlib);
     super.onResume();
     Log.i("MainActivity.onResume");
     if (pendingAnswerIntent != null) {

@@ -15,6 +15,7 @@
 package org.thunderdog.challegram.tool;
 
 import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.app.Dialog;
 import android.content.Context;
@@ -26,6 +27,7 @@ import android.os.Build;
 import android.text.Editable;
 import android.text.Layout;
 import android.text.TextUtils;
+import android.util.SparseBooleanArray;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -673,51 +675,56 @@ public class Views {
 
       final int fromZ = Screen.dp(1.5f);
       final int toZ = Screen.dp(3f);
-      final int diffZ = toZ - fromZ;
 
-      ValueAnimator obj;
-
-      obj = AnimatorUtils.simpleValueAnimator();
-      obj.setDuration(180l);
-      obj.setInterpolator(AnimatorUtils.DECELERATE_INTERPOLATOR);
-      obj.addUpdateListener(animation -> {
-        float z = fromZ + (float) diffZ * AnimatorUtils.getFraction(animation);
-        if (z < view.getTranslationZ()) {
-          view.setTranslationZ(z);
-          if (view.getTag() instanceof View) {
-            ((View) view.getTag()).setTranslationZ(z);
-          }
-        } else {
-          if (view.getTag() instanceof View) {
-            ((View) view.getTag()).setTranslationZ(z);
-          }
-          view.setTranslationZ(z);
-        }
-      });
-      animator.addState(new int[] {android.R.attr.state_pressed}, obj);
-
-      obj = AnimatorUtils.simpleValueAnimator();
-      obj.setDuration(180l);
-      obj.setInterpolator(AnimatorUtils.DECELERATE_INTERPOLATOR);
-      obj.addUpdateListener(animation -> {
-        float z = toZ - (float) diffZ * AnimatorUtils.getFraction(animation);
-        if (z < view.getTranslationZ()) {
-          view.setTranslationZ(z);
-          if (view.getTag() instanceof View) {
-            ((View) view.getTag()).setTranslationZ(z);
-          }
-        } else {
-          if (view.getTag() instanceof View) {
-            ((View) view.getTag()).setTranslationZ(z);
-          }
-          view.setTranslationZ(z);
-        }
-      });
-
-      animator.addState(new int[] {}, obj);
+      animator.addState(
+        new int[] {android.R.attr.state_pressed},
+        newTranslationZAnimator(view, fromZ, toZ)
+      );
+      animator.addState(new int[] {}, newTranslationZAnimator(view, toZ, fromZ));
 
       view.setStateListAnimator(animator);
     }
+  }
+
+  @RequiresApi(Build.VERSION_CODES.LOLLIPOP)
+  private static ValueAnimator newTranslationZAnimator (
+    final View view,
+    final int fromZ,
+    final int toZ
+  ) {
+    final ValueAnimator obj = AnimatorUtils.simpleValueAnimator();
+    obj.setDuration(180l);
+    obj.setInterpolator(AnimatorUtils.DECELERATE_INTERPOLATOR);
+    // NaN until the first frame of a run, which below Android 7 comes before its start listeners
+    final float[] startZ = {Float.NaN};
+    obj.addListener(new AnimatorListenerAdapter() {
+      @Override
+      public void onAnimationEnd (Animator animation) {
+        startZ[0] = Float.NaN;
+      }
+    });
+    obj.addUpdateListener(animation -> {
+      if (Float.isNaN(startZ[0])) {
+        // From the Z the view has, e.g. halfway after a short press. A view at neither Z, e.g. a
+        // new one in the first state it gets when its screen opens, takes toZ at once: animating
+        // it would redraw its parents on every frame of that opening
+        final float z = view.getTranslationZ();
+        startZ[0] = z >= Math.min(fromZ, toZ) && z <= Math.max(fromZ, toZ) ? z : toZ;
+      }
+      float z = startZ[0] + (toZ - startZ[0]) * AnimatorUtils.getFraction(animation);
+      if (z < view.getTranslationZ()) {
+        view.setTranslationZ(z);
+        if (view.getTag() instanceof View) {
+          ((View) view.getTag()).setTranslationZ(z);
+        }
+      } else {
+        if (view.getTag() instanceof View) {
+          ((View) view.getTag()).setTranslationZ(z);
+        }
+        view.setTranslationZ(z);
+      }
+    });
+    return obj;
   }
 
   public static void initCircleButton (final View view, final float size, final float padding) {
@@ -775,23 +782,46 @@ public class Views {
       return;
     }
     LinearLayoutManager manager = (LinearLayoutManager) recyclerView.getLayoutManager();
-    int first = manager.findFirstVisibleItemPosition();
-    int last = manager.findLastVisibleItemPosition();
-
-    if (first != RecyclerView.NO_POSITION && last != RecyclerView.NO_POSITION) {
-      for (int i = first; i <= last; i++) {
-        View view = manager.findViewByPosition(i);
-        if (view instanceof WebViewHolder) {
-          ((WebViewHolder) view).destroyWebView();
-        }
-        if (view instanceof Destroyable) {
-          ((Destroyable) view).performDestroy();
-        } else if (view instanceof RecyclerView) {
-          destroyRecyclerView((RecyclerView) view);
+    for (int i = 0; i < recyclerView.getChildCount(); i++) {
+      destroyItemView(recyclerView.getChildAt(i));
+    }
+    // A cache of 0 recycles the cached and prefetched rows into the listener
+    RecyclerView.RecyclerListener listener = holder -> destroyItemView(holder.itemView);
+    boolean prefetchEnabled = manager.isItemPrefetchEnabled();
+    recyclerView.addRecyclerListener(listener);
+    manager.setItemPrefetchEnabled(false);
+    recyclerView.setItemViewCacheSize(0);
+    recyclerView.removeRecyclerListener(listener);
+    manager.setItemPrefetchEnabled(prefetchEnabled);
+    recyclerView.setItemViewCacheSize(DEFAULT_ITEM_VIEW_CACHE_SIZE);
+    RecyclerView.Adapter<?> adapter = recyclerView.getAdapter();
+    if (adapter != null) {
+      RecyclerView.RecycledViewPool pool = recyclerView.getRecycledViewPool();
+      SparseBooleanArray viewTypes = new SparseBooleanArray();
+      for (int i = 0; i < adapter.getItemCount(); i++) {
+        viewTypes.put(adapter.getItemViewType(i), true);
+      }
+      for (int i = 0; i < viewTypes.size(); i++) {
+        RecyclerView.ViewHolder holder;
+        while ((holder = pool.getRecycledView(viewTypes.keyAt(i))) != null) {
+          destroyItemView(holder.itemView);
         }
       }
     }
     recyclerView.removeAllViewsInLayout();
+  }
+
+  private static final int DEFAULT_ITEM_VIEW_CACHE_SIZE = 2;
+
+  private static void destroyItemView (View view) {
+    if (view instanceof WebViewHolder) {
+      ((WebViewHolder) view).destroyWebView();
+    }
+    if (view instanceof Destroyable) {
+      ((Destroyable) view).performDestroy();
+    } else if (view instanceof RecyclerView) {
+      destroyRecyclerView((RecyclerView) view);
+    }
   }
 
   public static boolean setGravity (View view, int gravity) {

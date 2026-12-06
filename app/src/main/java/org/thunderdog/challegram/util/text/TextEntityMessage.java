@@ -32,7 +32,6 @@ import org.thunderdog.challegram.telegram.Tdlib;
 import org.thunderdog.challegram.telegram.TdlibContext;
 import org.thunderdog.challegram.telegram.TdlibUi;
 import org.thunderdog.challegram.theme.ColorId;
-import org.thunderdog.challegram.theme.Theme;
 import org.thunderdog.challegram.tool.Intents;
 import org.thunderdog.challegram.tool.Strings;
 import org.thunderdog.challegram.tool.UI;
@@ -61,8 +60,8 @@ public class TextEntityMessage extends TextEntity {
   private static final int FLAG_SPOILER = 1 << 8;
   private static final int FLAG_CUSTOM_EMOJI = 1 << 9;
 
-  private final TdApi.TextEntity clickableEntity, spoilerEntity, emojiEntity, quoteEntity;
-  private final TdApi.TextEntity codeEntity;
+  private TdApi.TextEntity clickableEntity, spoilerEntity, emojiEntity, quoteEntity;
+  private TdApi.TextEntity codeEntity;
   private int flags;
   private ClickableSpan onClickListener;
   private @ColorId int syntaxColorId;
@@ -180,6 +179,25 @@ public class TextEntityMessage extends TextEntity {
     this.flags = flags;
   }
 
+  @Override
+  public void offset (int by) {
+    super.offset(by);
+    if (by != 0) {
+      clickableEntity = moved(clickableEntity, by);
+      spoilerEntity = moved(spoilerEntity, by);
+      emojiEntity = moved(emojiEntity, by);
+      quoteEntity = moved(quoteEntity, by);
+      codeEntity = moved(codeEntity, by);
+    }
+  }
+
+  private static @Nullable TdApi.TextEntity moved (@Nullable TdApi.TextEntity entity, int by) {
+    if (entity == null) {
+      return null;
+    }
+    return new TdApi.TextEntity(entity.offset + by, entity.length, entity.type);
+  }
+
   public TdApi.TextEntity getClickableEntity () {
     return clickableEntity;
   }
@@ -262,7 +280,9 @@ public class TextEntityMessage extends TextEntity {
         monospaceColorSet = new TextColorSetOverride(defaultColorSet) {
           @Override
           public int defaultTextColor () {
-            return syntaxColorId != 0 ? Theme.getColor(syntaxColorId) : super.defaultTextColor();
+            return syntaxColorId != 0 ?
+              colorTheme().getColor(syntaxColorId) :
+              super.defaultTextColor();
           }
 
           @Override
@@ -485,6 +505,11 @@ public class TextEntityMessage extends TextEntity {
   @Override
   public boolean isCodeBlock () {
     return codeEntity != null && quoteEntity == null;
+  }
+
+  @Override
+  public @Nullable TdApi.TextEntityType getCodeBlockType () {
+    return codeEntity != null ? codeEntity.type : null;
   }
 
   @Override
@@ -809,7 +834,12 @@ public class TextEntityMessage extends TextEntity {
             break;
           }
         }
-        UI.copyText(copyText, message);
+        UI.copyText(
+          Td.isMonospaceTextOrBlock(clickableEntity.type) ?
+            TD.toCopyText(copyText.toString(), clickableEntity.type) :
+            copyText,
+          message
+        );
       } else if (id == R.id.btn_shareLink) {
         if (shareState[0] == 0) {
           shareState[0] = 1;

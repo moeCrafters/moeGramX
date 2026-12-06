@@ -36,8 +36,10 @@ import org.thunderdog.challegram.unsorted.Settings;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 
 import me.vkryl.core.ArrayUtils;
 import me.vkryl.core.BitwiseUtils;
@@ -75,6 +77,7 @@ public class TGPlayerController implements GlobalMessageListener, ProximityManag
     void onTrackChanged (Tdlib tdlib, @Nullable TdApi.Message newTrack, int fileId, int state, float progress, boolean byUser);
     default void onPlaybackSpeedChanged (int newSpeed) { }
     default void onPlaybackParametersChanged (Tdlib tdlib, @NonNull TdApi.Message track) { }
+    default void onTrackContentChanged (Tdlib tdlib, @NonNull TdApi.Message track) { }
   }
 
   public interface TrackListener {
@@ -90,6 +93,12 @@ public class TGPlayerController implements GlobalMessageListener, ProximityManag
     void onTrackListItemAdded (Tdlib tdlib, TdApi.Message newTrack, int position);
     void onTrackListItemMoved (Tdlib tdlib, TdApi.Message track, int fromPosition, int toPosition);
     void onTrackListItemRemoved (Tdlib tdlib, TdApi.Message track, int position, boolean isCurrent);
+    void onTrackListItemChanged (
+      Tdlib tdlib,
+      TdApi.Message track,
+      int position,
+      boolean fileChanged
+    );
     void onTrackListItemRangeAdded (Tdlib tdlib, List<TdApi.Message> addedItems, boolean areNew);
 
     void onTrackListFlagsChanged (int newPlayFlags);
@@ -109,6 +118,8 @@ public class TGPlayerController implements GlobalMessageListener, ProximityManag
   private int messageListStateFlags;
   private final List<TdApi.Message> messageList = new ArrayList<>();
   private final List<TdApi.Message> removedMessageList = new ArrayList<>();
+  // Chats replace the content of the messages they share with the list
+  private final Map<TdApi.Message, TdApi.MessageContent> trackContents = new IdentityHashMap<>();
   private final HashMap<Integer, List<TdApi.File>> filesMap = new HashMap<>();
   private int messageListContextId;
 
@@ -288,30 +299,36 @@ public class TGPlayerController implements GlobalMessageListener, ProximityManag
 
   private void addMessageImpl (int position, TdApi.Message message) {
     messageList.add(position, message);
-    addFileImpl(TD.getFile(message));
+    addTrackImpl(message);
   }
 
   private void addMessageImpl (TdApi.Message message) {
     messageList.add(message);
-    addFileImpl(TD.getFile(message));
+    addTrackImpl(message);
   }
 
   private void addMessagesImpl (List<TdApi.Message> messages) {
     messageList.addAll(messages);
     for (TdApi.Message message : messages) {
-      addFileImpl(TD.getFile(message));
+      addTrackImpl(message);
     }
   }
 
   private void addMessagesImpl (int i, List<TdApi.Message> messages) {
     messageList.addAll(i, messages);
     for (TdApi.Message message : messages) {
-      addFileImpl(TD.getFile(message));
+      addTrackImpl(message);
     }
+  }
+
+  private void addTrackImpl (TdApi.Message message) {
+    trackContents.put(message, message.content);
+    addFileImpl(TD.getFile(message));
   }
 
   private void clearMessagesImpl () {
     messageList.clear();
+    trackContents.clear();
     clearFilesImpl();
   }
 
@@ -454,7 +471,7 @@ public class TGPlayerController implements GlobalMessageListener, ProximityManag
         stopPlaybackImpl(byUserRequest);
       } else {
         boolean isCurrent = TGPlayerController.compareTracks(track, message);
-        messageList.remove(position);
+        trackContents.remove(messageList.remove(position));
         notifyTrackListItemRemoved(trackListChangeListeners, tdlib, track, position, isCurrent);
         if (byUserRequest) {
           removedMessageList.add(track);
@@ -740,6 +757,28 @@ public class TGPlayerController implements GlobalMessageListener, ProximityManag
   private static void notifyTrackListItemRemoved (ReferenceList<TrackListChangeListener> list, Tdlib tdlib, TdApi.Message track, int position, boolean isCurrent) {
     for (TrackListChangeListener listener : list) {
       listener.onTrackListItemRemoved(tdlib, track, position, isCurrent);
+    }
+  }
+
+  private static void notifyTrackListItemChanged (
+    ReferenceList<TrackListChangeListener> list,
+    Tdlib tdlib,
+    TdApi.Message track,
+    int position,
+    boolean fileChanged
+  ) {
+    for (TrackListChangeListener listener : list) {
+      listener.onTrackListItemChanged(tdlib, track, position, fileChanged);
+    }
+  }
+
+  private static void notifyTrackContentChanged (
+    ReferenceList<TrackChangeListener> list,
+    Tdlib tdlib,
+    TdApi.Message track
+  ) {
+    for (TrackChangeListener listener : list) {
+      listener.onTrackContentChanged(tdlib, track);
     }
   }
 
@@ -1361,7 +1400,9 @@ public class TGPlayerController implements GlobalMessageListener, ProximityManag
             moreMessages = new ArrayList<>(array.length);
             for (int i = array.length - 1; i >= 0; i--) {
               TdApi.Message message = array[i];
-              if (message == null || message.chatId != chatId || !matchesFilter(message.content, contentType)) {
+              if (message == null || message.chatId != chatId ||
+                !matchesFilter(message.content, contentType) ||
+                TD.isSelfDestructTypeImmediately(message)) {
                 continue;
               }
               if (areNew) {
@@ -1678,7 +1719,11 @@ public class TGPlayerController implements GlobalMessageListener, ProximityManag
       return;
     }
     synchronized (this) {
-      if (this.tdlib == tdlib && this.message != null && this.playlistLoader == null && this.message.chatId == message.chatId && message.chatId != 0 && this.message.content.getConstructor() == message.content.getConstructor() && TD.isScheduled(this.message) == TD.isScheduled(message)) {
+      if (this.tdlib == tdlib && this.message != null && this.playlistLoader == null && this.message.chatId == message.chatId &&
+        message.chatId != 0 &&
+        this.message.content.getConstructor() == message.content.getConstructor() &&
+        TD.isScheduled(this.message) == TD.isScheduled(message) &&
+        !TD.isSelfDestructTypeImmediately(message)) {
         if ((messageListStateFlags & LIST_STATE_LOADED_NEW) != 0) {
           int position = messageList.size();
           addMessageImpl(message);
@@ -1725,6 +1770,88 @@ public class TGPlayerController implements GlobalMessageListener, ProximityManag
   @Override
   public void onMessageSendFailed (Tdlib tdlib, final TdApi.Message message, final long oldMessageId, TdApi.Error error) {
     moveListeners(tdlib, message, oldMessageId);
+  }
+
+  @Override
+  public void onMessageContentChanged (
+    Tdlib tdlib,
+    long chatId,
+    long messageId,
+    TdApi.MessageContent content
+  ) {
+    if (getState() != STATE_NONE) {
+      handler.post(() -> updateTrackContent(tdlib, chatId, messageId, content));
+    }
+  }
+
+  private static @Nullable TdApi.File getTrackFile (TdApi.MessageContent content) {
+    switch (content.getConstructor()) {
+      case TdApi.MessageAudio.CONSTRUCTOR:
+        return ((TdApi.MessageAudio) content).audio.audio;
+      case TdApi.MessageVoiceNote.CONSTRUCTOR:
+        return ((TdApi.MessageVoiceNote) content).voiceNote.voice;
+      case TdApi.MessageVideoNote.CONSTRUCTOR:
+        return ((TdApi.MessageVideoNote) content).videoNote.video;
+      default:
+        Td.assertMessageContent_e4738066();
+        return null;
+    }
+  }
+
+  private void updateTrackContent (
+    Tdlib tdlib,
+    long chatId,
+    long messageId,
+    TdApi.MessageContent content
+  ) {
+    synchronized (this) {
+      if (message == null || playState == STATE_NONE || this.tdlib != tdlib) {
+        return;
+      }
+      int position = -1;
+      for (int i = 0; i < messageList.size(); i++) {
+        TdApi.Message track = messageList.get(i);
+        if (track.chatId == chatId && track.id == messageId) {
+          position = i;
+          break;
+        }
+      }
+      if (position == -1) {
+        return;
+      }
+      TdApi.Message track = messageList.get(position);
+      TdApi.MessageContent oldContent = trackContents.get(track);
+      boolean isCurrent = message.chatId == chatId && message.id == messageId;
+      track.content = content;
+      if (isCurrent) {
+        message.content = content;
+      }
+      if (content.getConstructor() != oldContent.getConstructor()) {
+        if (isCurrent) {
+          stopPlaybackImpl(false);
+        } else {
+          removeTrackImpl(track, position, false);
+        }
+        return;
+      }
+      trackContents.put(track, content);
+      TdApi.File oldFile = getTrackFile(oldContent);
+      TdApi.File newFile = getTrackFile(content);
+      removeFileImpl(oldFile);
+      addFileImpl(newFile);
+      boolean fileChanged = !compareTrackFiles(oldFile, newFile);
+      if (isCurrent && fileChanged) {
+        playProgress = 0f;
+        playPosition = playDuration = -1;
+        playBuffering = BUFFERING_DEFAULT;
+        notifyTrackState(targetListeners, tdlib, chatId, messageId, oldFile.id, STATE_NONE);
+        notifyTrackState(targetListeners, tdlib, chatId, messageId, newFile.id, playState);
+      }
+      notifyTrackListItemChanged(trackListChangeListeners, tdlib, track, position, fileChanged);
+      if (isCurrent) {
+        notifyTrackContentChanged(globalListeners, tdlib, message);
+      }
+    }
   }
 
   @Override

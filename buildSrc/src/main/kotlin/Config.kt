@@ -36,6 +36,8 @@ object Config {
     "avfilter",
     "avutil"
   )
+
+  const val OPUS_DNN_WEIGHTS_ASSET = "opus_dnn_weights.bin"
 }
 
 data class PullRequest (
@@ -127,7 +129,7 @@ data class Keystore(
 ) {
   constructor(configPath: String) : this(loadProperties(configPath))
   constructor(file: File) : this(loadProperties(file))
-  constructor(config: org.jetbrains.kotlin.konan.properties.Properties) : this(
+  constructor(config: Properties) : this(
     file = File(config.getOrThrow("keystore.file")),
     password = config.getOrThrow("keystore.password"),
     keyAlias = config.getOrThrow("key.alias"),
@@ -255,6 +257,10 @@ data class SdkVariant(
   // ART uses baseline profiles starting with Android 7.0
   val usesBaselineProfile: Boolean =
     supportsSdk(24)
+
+  // Devices that run pointer authentication and BTI come with Android 12 or newer
+  val usesBranchProtection: Boolean =
+    supportsSdk(31)
 }
 
 object Sdk {

@@ -63,6 +63,7 @@ import org.thunderdog.challegram.navigation.ViewController;
 import org.thunderdog.challegram.sync.SyncAdapter;
 import org.thunderdog.challegram.telegram.CallProblems;
 import org.thunderdog.challegram.telegram.ChatListener;
+import org.thunderdog.challegram.telegram.GlobalCallProblemsListener;
 import org.thunderdog.challegram.telegram.GlobalTokenStateListener;
 import org.thunderdog.challegram.telegram.NotificationSettingsListener;
 import org.thunderdog.challegram.telegram.Tdlib;
@@ -122,7 +123,7 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
   ViewController.SettingsStringDelegate,
   NotificationSettingsListener, TdlibOptionListener, ActivityResultHandler,
   PopupLayout.DismissListener, MoreDelegate, TdlibSettingsManager.NotificationProblemListener,
-  GlobalTokenStateListener, ChatListener {
+  GlobalTokenStateListener, ChatListener, GlobalCallProblemsListener {
   public static class Args {
     public final long chatId;
     public final TdApi.NotificationSettingsScope scope;
@@ -856,7 +857,13 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
   private static ArrayList<RingtoneItem> getRingtones (Context context, int type,
     @Nullable String defaultRingtone) {
     ArrayList<RingtoneItem> ringtoneItems = new ArrayList<>();
-    Uri defaultRingtoneUri = RingtoneManager.getActualDefaultRingtoneUri(context, type);
+    Uri defaultRingtoneUri;
+    try {
+      defaultRingtoneUri = RingtoneManager.getActualDefaultRingtoneUri(context, type);
+    } catch (SecurityException e) {
+      Log.w("Unable to get the default ringtone", e);
+      defaultRingtoneUri = null;
+    }
     String customDefaultRingtoneUri = defaultRingtone;
     if (type == RingtoneManager.TYPE_RINGTONE) {
       Uri telegramCall = TdlibNotificationManager.getTelegramCallRingtone();
@@ -1710,6 +1717,7 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
     tdlib.listeners().subscribeToSettingsUpdates(this);
     tdlib.settings().addNotificationProblemAvailabilityChangeListener(this);
     tdlib.context().global().addTokenStateListener(this);
+    tdlib.context().global().addCallProblemsListener(this);
     if (customChatId != 0) {
       tdlib.listeners().subscribeToChatUpdates(customChatId, this);
     }
@@ -1803,7 +1811,7 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
 
   private boolean hasCallProblem (int itemId) {
     if (itemId == R.id.btn_fullScreenAlerts) {
-      return CallProblems.isFullScreenIntentDenied(context);
+      return CallProblems.isFullScreenIntentDenied(tdlib);
     }
     if (itemId == R.id.btn_calls_channel) {
       return !tdlib.notifications().canCallChannelRing(0);
@@ -1883,7 +1891,7 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
 
   private boolean isFullScreenAlertsShown () {
     return Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
-      CallProblems.isFullScreenIntentDenied(context);
+      CallProblems.isFullScreenIntentDenied(tdlib);
   }
 
   private static void addFullScreenAlerts (List<ListItem> items) {
@@ -2098,6 +2106,7 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
         report += " " + error;
       }
       report += "\n\n";
+      int quoteStart = report.length();
       String configuration = retriever.getConfiguration();
       if (!StringUtils.isEmpty(configuration)) {
         report += "Configuration:\n" + configuration;
@@ -2108,7 +2117,7 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
       if (fullError != null) {
         report += "\n\n" + Log.toString(fullError);
       }
-      tdlib.ui().shareText(this, report);
+      tdlib.ui().shareQuote(this, report, quoteStart);
     }
   }
 
@@ -2245,7 +2254,7 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
           } else if (callProblem == CallProblems.Type.DISPLAY_FAILED) {
             String report = tdlib.settings().buildCallReport();
             if (!StringUtils.isEmpty(report)) {
-              tdlib.ui().shareText(this, report);
+              tdlib.ui().shareQuote(this, report);
             }
           } else {
             CallProblems.openSettings(context, callProblem);
@@ -2269,7 +2278,7 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
         case TdlibNotificationManager.Status.INTERNAL_ERROR: {
           String report = tdlib.settings().buildNotificationReport();
           if (!StringUtils.isEmpty(report)) {
-            tdlib.ui().shareText(this, report);
+            tdlib.ui().shareQuote(this, report);
           }
           break;
         }
@@ -2912,6 +2921,14 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
   }
 
   @Override
+  public void onCallProblemsChanged () {
+    if (specificSection == Section.CALLS && adapter != null) {
+      updateFullScreenAlerts();
+      checkInErrorMode();
+    }
+  }
+
+  @Override
   public void onFocus () {
     super.onFocus();
     wasFocused = true;
@@ -2927,6 +2944,7 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
       adapter.updateValuedSettingById(R.id.btn_passcode);
       adapter.updateValuedSettingById(R.id.btn_passcodeCalls);
       updateCallSettingsReset();
+      CallProblems.refresh(tdlib);
     }
     if (highlightItemId != 0) {
       int position = adapter.indexOfViewById(highlightItemId);
@@ -3198,6 +3216,7 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
     tdlib.listeners().unsubscribeFromSettingsUpdates(this);
     tdlib.settings().removeNotificationProblemAvailabilityChangeListener(this);
     tdlib.context().global().removeTokenStateListener(this);
+    tdlib.context().global().removeCallProblemsListener(this);
     if (customChatId != 0) {
       tdlib.listeners().unsubscribeFromChatUpdates(customChatId, this);
     }

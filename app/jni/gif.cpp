@@ -15,6 +15,7 @@
 #include <log.h>
 #include <libyuv.h>
 #include <android/bitmap.h>
+#include <atomic>
 #include <cstdint>
 #include <limits>
 #include <string>
@@ -28,6 +29,7 @@
 extern "C" {
 #include <libavformat/avformat.h>
 #include <libavutil/cpu.h>
+#include <libavutil/encryption_info.h>
 #include <libavutil/eval.h>
 #include <libavutil/imgutils.h>
 #include <libswscale/swscale.h>
@@ -36,6 +38,7 @@ extern "C" {
 }
 
 #include <lz4.h>
+#include <malloc.h>
 #include <unistd.h>
 #include <pthread.h>
 
@@ -60,27 +63,260 @@ extern "C" {
 #define VIDEO_STICKER_FORMATS "matroska"
 // As many as files of cameras and editors have
 #define MAX_ANIMATION_STREAMS 16
+// Indexes of ~500K samples of MP4
+#define MAX_DECODER_MEMORY ((int64_t) 32 * 1024 * 1024)
+// Besides one per frame thread: up to 16 references of H.264, one being decoded and one output
+#define MAX_CODEC_PICTURES (16 + 2)
+// A budget whatever the file says: the largest frames with the most references take more
+#define MAX_CODEC_MEMORY ((int64_t) 512 * 1024 * 1024)
+// Smaller ones only past the margin, outside codec calls: FFmpeg doesn't check them all
+#define MIN_REFUSED_BLOCK (64 * 1024)
+// Valid files take ~1 MB in small blocks, and a few bytes of MP4 give thousands of them
+#define SMALL_BLOCKS_MARGIN ((int64_t) 8 * 1024 * 1024)
 #define BITMAP_TARGET_FORMAT AV_PIX_FMT_RGBA
+// The asm of swscale, built only for x86_64, stores 16 pixels at a time, also past a row's end
+#if defined(__x86_64__)
+#define SCALE_BLOCK_PIXELS 16
+#else
+#define SCALE_BLOCK_PIXELS 1
+#endif
 // Changed with each update that affects cache contents
 // Updates: tlottie, frame-0-fix
 #define LOTTIE_CACHE_MAGIC 0xf0ebaef5
 #define LOTTIE_CACHE_MAGIC_REDUCED 0xf0ebaef6
 
+// Blocks of the decoder's thread: all outside codec calls, and those of av_realloc in them
+struct DecoderMemory {
+  const int64_t limit;
+  // av_malloc in codec calls and on codec threads: never refused, but no frames past its limit
+  DecoderMemory *const codecs;
+  std::atomic<int64_t> used{0};
+  // A small block was refused: from then on only codec calls get blocks, and no codec opens
+  std::atomic<bool> exhausted{false};
+  // The decoder and its blocks not freed yet
+  std::atomic<int> references{1};
+
+  explicit DecoderMemory (int64_t limit, DecoderMemory *codecs = nullptr) :
+    limit(limit), codecs(codecs) { }
+
+  bool take (int64_t bytes, int64_t blockSize, bool inCodecCall) {
+    const bool isSmall = blockSize < MIN_REFUSED_BLOCK;
+    if (isSmall && inCodecCall) {
+      used += bytes;
+      return true;
+    }
+    const int64_t maxUsed = limit + (isSmall ? SMALL_BLOCKS_MARGIN : 0);
+    int64_t current = used.load();
+    do {
+      if (exhausted || bytes > maxUsed - current) {
+        if (isSmall) {
+          exhausted = true;
+        }
+        return false;
+      }
+    } while (!used.compare_exchange_weak(current, current + bytes));
+    return true;
+  }
+
+  void release () {
+    if (references.fetch_sub(1) == 1) {
+      if (codecs != nullptr) {
+        codecs->release();
+      }
+      delete this;
+    }
+  }
+};
+
+struct BlockHeaderSecrets {
+  uintptr_t memory;
+  uint64_t check;
+};
+
+static const BlockHeaderSecrets &blockHeaderSecrets () {
+  static const BlockHeaderSecrets secrets = [] {
+    BlockHeaderSecrets made {};
+    arc4random_buf(&made, sizeof(made));
+    return made;
+  }();
+  return secrets;
+}
+
+static uint64_t mixBits (uint64_t x) {
+  x = (x ^ (x >> 33)) * 0xff51afd7ed558ccdULL;
+  x = (x ^ (x >> 33)) * 0xc4ceb9fe1a85ec53ULL;
+  return x ^ (x >> 33);
+}
+
 static thread_local int decodedMaxSide = 0;
+static thread_local DecoderMemory *decodedMemory = nullptr;
+// Checked as headers are: variables of threads are on the heap before Android 10
+static thread_local uint32_t decodedMemoryCheck = 0;
+// Codec calls, also those of probing inside FFmpeg, as they are wrapped at link time
+static thread_local int codecCalls = 0;
+
+static uint32_t decoderMemoryCheck (DecoderMemory *memory) {
+  return (uint32_t) mixBits(~blockHeaderSecrets().check ^ reinterpret_cast<uintptr_t>(memory));
+}
+
+static DecoderMemory *checkedDecodedMemory () {
+  DecoderMemory *memory = decodedMemory;
+  if (memory != nullptr && decodedMemoryCheck != decoderMemoryCheck(memory)) {
+    abort();
+  }
+  return memory;
+}
 
 class DecodedBy {
  public:
-  explicit DecodedBy (int maxSide) : previous(decodedMaxSide) {
+  DecodedBy (int maxSide, DecoderMemory *memory) :
+    previousMaxSide(decodedMaxSide), previousMemory(checkedDecodedMemory()) {
     decodedMaxSide = maxSide;
+    decodedMemory = memory;
+    decodedMemoryCheck = decoderMemoryCheck(memory);
   }
   ~DecodedBy () {
-    decodedMaxSide = previous;
+    decodedMaxSide = previousMaxSide;
+    decodedMemory = previousMemory;
+    decodedMemoryCheck = decoderMemoryCheck(previousMemory);
   }
   DecodedBy (const DecodedBy &) = delete;
   DecodedBy &operator= (const DecodedBy &) = delete;
  private:
-  const int previous;
+  const int previousMaxSide;
+  DecoderMemory *const previousMemory;
 };
+
+// The alignment of av_malloc, which the header takes
+#if defined(__i386__) || defined(__x86_64__)
+#define FFMPEG_ALIGNMENT 64
+#else
+#define FFMPEG_ALIGNMENT 16
+#endif
+
+struct BlockHeader {
+  DecoderMemory *memory;
+  int64_t size;
+};
+
+// The decoder hidden by a secret, and a keyed check of the header and its place, as scudo's
+struct StoredBlockHeader {
+  uintptr_t memory;
+  uint32_t size;
+  uint32_t check;
+};
+static_assert(sizeof(StoredBlockHeader) <= FFMPEG_ALIGNMENT, "the header within the alignment");
+
+static uint32_t blockHeaderCheck (const void *base, uintptr_t memory, uint32_t size) {
+  uint64_t x = mixBits(blockHeaderSecrets().check ^ (uint64_t) memory);
+  x = mixBits(x ^ (uint64_t) reinterpret_cast<uintptr_t>(base));
+  x = mixBits(x ^ size);
+  return (uint32_t) (x ^ (x >> 32));
+}
+
+static BlockHeader readBlockHeader (void *block) {
+  uint8_t *place = static_cast<uint8_t *>(block) - sizeof(StoredBlockHeader);
+  StoredBlockHeader stored {};
+  memcpy(&stored, place, sizeof(stored));
+  if (stored.check != blockHeaderCheck(place, stored.memory, stored.size)) {
+    abort();
+  }
+  return BlockHeader {
+    reinterpret_cast<DecoderMemory *>(stored.memory ^ blockHeaderSecrets().memory),
+    (int64_t) stored.size
+  };
+}
+
+static void *writeBlockHeader (void *base, DecoderMemory *memory, int64_t size) {
+  StoredBlockHeader stored {};
+  stored.memory = reinterpret_cast<uintptr_t>(memory) ^ blockHeaderSecrets().memory;
+  stored.size = (uint32_t) size;
+  uint8_t *block = static_cast<uint8_t *>(base) + FFMPEG_ALIGNMENT;
+  // Right before the block, where any write before it lands first
+  uint8_t *place = block - sizeof(StoredBlockHeader);
+  stored.check = blockHeaderCheck(place, stored.memory, stored.size);
+  memcpy(place, &stored, sizeof(stored));
+  return block;
+}
+
+extern "C" void *tgx_ff_malloc (size_t size) {
+  // All blocks of FFmpeg, built with --malloc-prefix=tgx_ff_
+  if (size > std::numeric_limits<uint32_t>::max() - FFMPEG_ALIGNMENT) {
+    return nullptr;
+  }
+  const size_t blockSize = size + FFMPEG_ALIGNMENT;
+  DecoderMemory *memory = checkedDecodedMemory();
+  if (memory != nullptr && codecCalls != 0) {
+    memory = memory->codecs;
+    memory->used += (int64_t) blockSize;
+  } else if (memory != nullptr &&
+             !memory->take((int64_t) blockSize, (int64_t) blockSize, false)) {
+    return nullptr;
+  }
+#if __ANDROID_API__ >= 17
+  void *base = nullptr;
+  if (posix_memalign(&base, FFMPEG_ALIGNMENT, blockSize) != 0) {
+    base = nullptr;
+  }
+#else
+  void *base = memalign(FFMPEG_ALIGNMENT, blockSize);
+#endif
+  if (base == nullptr) {
+    if (memory != nullptr) {
+      memory->used -= (int64_t) blockSize;
+    }
+    return nullptr;
+  }
+  if (memory != nullptr) {
+    memory->references++;
+  }
+  return writeBlockHeader(base, memory, (int64_t) blockSize);
+}
+
+extern "C" void *tgx_ff_realloc (void *block, size_t size) {
+  if (size > std::numeric_limits<uint32_t>::max() - FFMPEG_ALIGNMENT) {
+    return nullptr;
+  }
+  const BlockHeader header = block != nullptr ? readBlockHeader(block) : BlockHeader {};
+  DecoderMemory *const decoded = checkedDecodedMemory();
+  DecoderMemory *memory = header.memory != nullptr ? header.memory : decoded;
+  const int64_t blockSize = (int64_t) (size + FFMPEG_ALIGNMENT);
+  const int64_t more = blockSize - (header.memory != nullptr ? header.size : 0);
+  // Blocks of codecs, and threads of codecs before their first frame
+  const bool inCodecCall = codecCalls != 0 || memory != decoded;
+  if (memory != nullptr && more > 0 && !memory->take(more, blockSize, inCodecCall)) {
+    return nullptr;
+  }
+  uint8_t *previous = block != nullptr ? static_cast<uint8_t *>(block) - FFMPEG_ALIGNMENT : nullptr;
+  void *base = realloc(previous, (size_t) blockSize);
+  if (base == nullptr) {
+    if (memory != nullptr && more > 0) {
+      memory->used -= more;
+    }
+    return nullptr;
+  }
+  if (memory != nullptr) {
+    if (more < 0) {
+      memory->used += more;
+    }
+    if (header.memory == nullptr) {
+      memory->references++;
+    }
+  }
+  return writeBlockHeader(base, memory, blockSize);
+}
+
+extern "C" void tgx_ff_free (void *block) {
+  if (block == nullptr) {
+    return;
+  }
+  const BlockHeader header = readBlockHeader(block);
+  free(static_cast<uint8_t *>(block) - FFMPEG_ALIGNMENT);
+  if (header.memory != nullptr) {
+    header.memory->used -= header.size;
+    header.memory->release();
+  }
+}
 
 extern "C" int __real_vp9_alloc_context_buffers (void *common, int width, int height);
 
@@ -90,6 +326,77 @@ extern "C" int __wrap_vp9_alloc_context_buffers (void *common, int width, int he
     return 1;
   }
   return __real_vp9_alloc_context_buffers(common, width, height);
+}
+
+extern "C" int __real_avcodec_open2 (AVCodecContext *context, const AVCodec *codec,
+                                     AVDictionary **options);
+extern "C" int __real_avcodec_send_packet (AVCodecContext *context, const AVPacket *packet);
+extern "C" int __real_avcodec_receive_frame (AVCodecContext *context, AVFrame *frame);
+extern "C" void __real_avcodec_flush_buffers (AVCodecContext *context);
+
+class InCodecCall {
+ public:
+  InCodecCall () {
+    codecCalls++;
+  }
+  ~InCodecCall () {
+    codecCalls--;
+  }
+  InCodecCall (const InCodecCall &) = delete;
+  InCodecCall &operator= (const InCodecCall &) = delete;
+};
+
+static int getLimitedBuffer (AVCodecContext *context, AVFrame *frame, int flags) {
+  auto *memory = static_cast<DecoderMemory *>(context->opaque);
+  if (checkedDecodedMemory() == nullptr && (context->active_thread_type & FF_THREAD_FRAME) != 0) {
+    // A thread of the codec, which allocates frames and their tables for as long as it runs
+    decodedMemory = memory;
+    decodedMemoryCheck = decoderMemoryCheck(memory);
+    codecCalls = 1;
+  }
+  if (memory->codecs->used >= memory->codecs->limit) {
+    return AVERROR(ENOMEM);
+  }
+  return avcodec_default_get_buffer2(context, frame, flags);
+}
+
+extern "C" int __wrap_avcodec_open2 (AVCodecContext *context, const AVCodec *codec,
+                                     AVDictionary **options) {
+  DecoderMemory *memory = checkedDecodedMemory();
+  if (memory != nullptr) {
+    if (memory->exhausted) {
+      return AVERROR(ENOMEM);
+    }
+    context->opaque = memory;
+    context->get_buffer2 = getLimitedBuffer;
+  }
+  InCodecCall call;
+  return __real_avcodec_open2(context, codec, options);
+}
+
+extern "C" AVEncryptionInitInfo *__real_av_encryption_init_info_get_side_data (
+  const uint8_t *sideData, size_t sideDataSize);
+
+extern "C" AVEncryptionInitInfo *__wrap_av_encryption_init_info_get_side_data (
+  const uint8_t *sideData, size_t sideDataSize) {
+  // Its copy isn't refused: FFmpeg before 6.1.7 read through NULL on a refused block
+  InCodecCall call;
+  return __real_av_encryption_init_info_get_side_data(sideData, sideDataSize);
+}
+
+extern "C" int __wrap_avcodec_send_packet (AVCodecContext *context, const AVPacket *packet) {
+  InCodecCall call;
+  return __real_avcodec_send_packet(context, packet);
+}
+
+extern "C" int __wrap_avcodec_receive_frame (AVCodecContext *context, AVFrame *frame) {
+  InCodecCall call;
+  return __real_avcodec_receive_frame(context, frame);
+}
+
+extern "C" void __wrap_avcodec_flush_buffers (AVCodecContext *context) {
+  InCodecCall call;
+  __real_avcodec_flush_buffers(context);
 }
 
 static const std::string av_make_error_str (int errnum) {
@@ -195,7 +502,8 @@ struct VideoInfo {
 
   const std::string path;
 
-  VideoInfo (const std::string &path) : path(path) { }
+  VideoInfo (const std::string &path, int64_t codecMemory) :
+    path(path), memory(new DecoderMemory(MAX_DECODER_MEMORY, new DecoderMemory(codecMemory))) { }
 
   ~VideoInfo () {
     if (video_dec_ctx) {
@@ -218,14 +526,17 @@ struct VideoInfo {
       scale_ctx = nullptr;
     }
     sws_freeContext(frame_scale_ctx);
+    free(scaleBuffer);
     if (packet != nullptr) {
       av_packet_free(&packet);
       packet = nullptr;
     }
     video_stream_idx = -1;
     video_stream = nullptr;
+    memory->release();
   }
 
+  DecoderMemory *const memory;
   AVFormatContext *fmt_ctx = nullptr;
   int video_stream_idx = -1;
   AVStream *video_stream = nullptr;
@@ -234,6 +545,8 @@ struct VideoInfo {
   SwsContext *frame_scale_ctx = nullptr;
   int frameScaleWidth = -1, frameScaleHeight = -1;
   AVPixelFormat frameScaleFormat = AV_PIX_FMT_NONE;
+  uint8_t *scaleBuffer = nullptr;
+  size_t scaleBufferSize = 0;
   AVFrame *frame = nullptr;
   int srcWidth = -1, srcHeight = -1;
   int maxSide = MAX_ANIMATION_SIDE;
@@ -245,6 +558,8 @@ struct VideoInfo {
   bool had_invalid_frames = false;
   bool eof_reached = false;
   bool draining = false;
+  bool has_pending_frame = false;
+  bool pending_frame_looped = false;
   size_t loop_count = 0;
   size_t drained_count = 0;
 
@@ -266,26 +581,23 @@ extern "C" int __wrap_av_image_check_size (unsigned int width, unsigned int heig
   return __real_av_image_check_size(width, height, logOffset, logContext);
 }
 
-extern "C" int __real_av_image_check_size2 (unsigned int width, unsigned int height,
-                                            int64_t maxPixels, AVPixelFormat format,
-                                            int logOffset, void *logContext);
+extern "C" int __real_avcodec_default_get_buffer2 (AVCodecContext *context, AVFrame *frame,
+                                                   int flags);
 
-extern "C" int __wrap_av_image_check_size2 (unsigned int width, unsigned int height,
-                                            int64_t maxPixels, AVPixelFormat format,
-                                            int logOffset, void *logContext) {
+extern "C" int __wrap_avcodec_default_get_buffer2 (AVCodecContext *context, AVFrame *frame,
+                                                   int flags) {
   // Frames are allocated at the coded size, also in probing, and a pixel of H.264 takes up to 6
   // bytes, so bytes are bounded, at 2 a pixel as of 4:2:2 of 8 bits
-  if (logContext != nullptr &&
-      *static_cast<const AVClass *const *>(logContext) == avcodec_get_class()) {
-    const auto *context = static_cast<const AVCodecContext *>(logContext);
-    if ((context->codec_id == AV_CODEC_ID_H264 || context->codec_id == AV_CODEC_ID_MPEG4) &&
-        av_image_get_buffer_size(context->pix_fmt, std::max((int) width, context->coded_width),
-                                 std::max((int) height, context->coded_height), 1) >
-        maxPixels * 2) {
-      return AVERROR(EINVAL);
-    }
+  if ((context->codec_id == AV_CODEC_ID_H264 || context->codec_id == AV_CODEC_ID_MPEG4) &&
+      av_image_get_buffer_size((AVPixelFormat) frame->format, frame->width, frame->height, 1) >
+      context->max_pixels * 2) {
+    return AVERROR(EINVAL);
   }
-  return __real_av_image_check_size2(width, height, maxPixels, format, logOffset, logContext);
+  return __real_avcodec_default_get_buffer2(context, frame, flags);
+}
+
+static int decoderThreadCount () {
+  return std::max(1, std::min(av_cpu_count(), MAX_DECODER_THREADS));
 }
 
 int open_codec_context (int *stream_idx, AVCodecContext **dec_ctx, AVFormatContext *fmt_ctx,
@@ -329,7 +641,7 @@ int open_codec_context (int *stream_idx, AVCodecContext **dec_ctx, AVFormatConte
 
     auto context = *dec_ctx;
     context->max_pixels = maxPixels;
-    context->thread_count = std::max(1, std::min(av_cpu_count(), MAX_DECODER_THREADS));
+    context->thread_count = decoderThreadCount();
     if (dec->capabilities & AV_CODEC_CAP_FRAME_THREADS) {
       context->thread_type = FF_THREAD_FRAME;
     } else if (dec->capabilities & AV_CODEC_CAP_SLICE_THREADS) {
@@ -367,10 +679,14 @@ JNI_FUNC(jlong, createDecoder, jstring src, jlongArray data, jdouble startMediaT
   // Decoders align frames to blocks of up to 64 pixels
   const int64_t maxPixels = (int64_t) FFALIGN(maxSide, 64) * FFALIGN(maxSide, 64);
   const char *codecs = maxSourceSize > 0 ? VIDEO_STICKER_CODECS : ANIMATION_CODECS;
-  DecodedBy decoded(maxSide);
+  // Per picture of the largest frame: 2 bytes a pixel for get_buffer2, half a byte of H.264 tables
+  const int64_t codecMemory = std::clamp(
+    (MAX_CODEC_PICTURES + decoderThreadCount()) * maxPixels * 5 / 2,
+    MAX_DECODER_MEMORY, MAX_CODEC_MEMORY);
 
-  VideoInfo *info = new VideoInfo(jni::from_jstring(env, src));
+  VideoInfo *info = new VideoInfo(jni::from_jstring(env, src), codecMemory);
   info->maxSide = maxSide;
+  DecodedBy decoded(maxSide, info->memory);
 
   int ret;
   AVDictionary *options = nullptr;
@@ -390,6 +706,8 @@ JNI_FUNC(jlong, createDecoder, jstring src, jlongArray data, jdouble startMediaT
     return 0;
   }
 
+  // Streams that appear while probing would get no options, so no max_pixels
+  info->fmt_ctx->max_streams = (int) info->fmt_ctx->nb_streams;
   // Probing decodes first frames
   std::vector<AVDictionary *> streamOptions(info->fmt_ctx->nb_streams, nullptr);
   for (AVDictionary *&streamOption : streamOptions) {
@@ -525,12 +843,21 @@ JNI_FUNC(jboolean, destroyLottieDecoder, jlong ptr) {
   return JNI_FALSE;
 }
 
+static void drop_pending_frame (VideoInfo *info) {
+  if (info->has_pending_frame) {
+    info->has_pending_frame = false;
+    av_frame_unref(info->frame);
+  }
+}
+
 JNI_FUNC(jboolean, seekVideoToStart, jlong ptr) {
   if (ptr == 0) {
     return JNI_FALSE;
   }
 
   VideoInfo *info = jni::jlong_to_ptr<VideoInfo *>(ptr);
+  drop_pending_frame(info);
+  DecodedBy decoded(info->maxSide, info->memory);
 
   int ret = 0;
   ret = avformat_seek_file(
@@ -558,12 +885,35 @@ JNI_FUNC(jboolean, isVideoBroken, jlong ptr) {
   }
 }
 
-static bool scaleFrame (SwsContext *context, const AVFrame *frame, void *pixels,
+static bool scaleFrame (VideoInfo *info, SwsContext *context, const AVFrame *frame, void *pixels,
                         const AndroidBitmapInfo &bitmapInfo) {
-  uint8_t *const dst[] = {(uint8_t *) pixels};
-  const int dstStride[] = {(int) bitmapInfo.stride};
+  const int width = (int) bitmapInfo.width;
+  const int height = (int) bitmapInfo.height;
+  const int stride = (int) bitmapInfo.stride;
+  uint8_t *dst[4] = {(uint8_t *) pixels};
+  int dstStride[4] = {stride};
+  const int blockStride = FFALIGN(width, SCALE_BLOCK_PIXELS) * 4;
+  if (stride < blockStride) {
+    const size_t size = (size_t) blockStride * height;
+    if (info->scaleBufferSize < size) {
+      free(info->scaleBuffer);
+      info->scaleBuffer = (uint8_t *) calloc(size, 1);
+      info->scaleBufferSize = info->scaleBuffer != nullptr ? size : 0;
+    }
+    if (info->scaleBuffer == nullptr) {
+      return false;
+    }
+    dst[0] = info->scaleBuffer;
+    dstStride[0] = blockStride;
+  }
   // Errors are negative: the NEON converters of swscale for arm32 give 0 for a whole frame
-  return sws_scale(context, frame->data, frame->linesize, 0, frame->height, dst, dstStride) >= 0;
+  if (sws_scale(context, frame->data, frame->linesize, 0, frame->height, dst, dstStride) < 0) {
+    return false;
+  }
+  if (dst[0] != pixels) {
+    av_image_copy_plane((uint8_t *) pixels, stride, dst[0], dstStride[0], width * 4, height);
+  }
+  return true;
 }
 
 static bool scaleChangedFrame (VideoInfo *info, const AVFrame *frame, void *pixels,
@@ -581,7 +931,7 @@ static bool scaleChangedFrame (VideoInfo *info, const AVFrame *frame, void *pixe
     info->frameScaleFormat = format;
   }
   if (info->frame_scale_ctx == nullptr ||
-      !scaleFrame(info->frame_scale_ctx, frame, pixels, bitmapInfo)) {
+      !scaleFrame(info, info->frame_scale_ctx, frame, pixels, bitmapInfo)) {
     return false;
   }
   const AVPixFmtDescriptor *descriptor = av_pix_fmt_desc_get(format);
@@ -628,26 +978,28 @@ static bool copyFrame (const AVFrame *frame, void *pixels, const AndroidBitmapIn
   }
 }
 
-static bool to_android_bitmap (JNIEnv *env, VideoInfo *info, jobject bitmap, jlongArray data) {
+static void update_timestamps (JNIEnv *env, VideoInfo *info, jlongArray data) {
+  jlong *dataArr = env->GetLongArrayElements(data, 0);
+  if (dataArr != nullptr) {
+    const double ms =
+      1000.0 * (double) info->frame->pts * av_q2d(info->video_stream->time_base);
+    const jlong timestamp = std::isfinite(ms) ?
+      (jlong) std::clamp(ms, -MAX_TIMESTAMP_MS, MAX_TIMESTAMP_MS) : dataArr[3];
+    if (timestamp > dataArr[3]) {
+        dataArr[4] = timestamp - dataArr[3];
+    }
+    dataArr[3] = timestamp;
+    env->ReleaseLongArrayElements(data, dataArr, 0);
+  }
+}
+
+static bool to_android_bitmap (JNIEnv *env, VideoInfo *info, jobject bitmap) {
   AndroidBitmapInfo bitmapInfo;
   bool drawn = false;
 
   if (AndroidBitmap_getInfo(env, bitmap, &bitmapInfo) == ANDROID_BITMAP_RESULT_SUCCESS &&
       bitmapInfo.format == ANDROID_BITMAP_FORMAT_RGBA_8888 &&
       bitmapInfo.width == info->dstWidth && bitmapInfo.height == info->dstHeight) {
-    jlong *dataArr = env->GetLongArrayElements(data, 0);
-    if (dataArr != nullptr) {
-      const double ms =
-        1000.0 * (double) info->frame->pts * av_q2d(info->video_stream->time_base);
-      const jlong timestamp = std::isfinite(ms) ?
-        (jlong) std::clamp(ms, -MAX_TIMESTAMP_MS, MAX_TIMESTAMP_MS) : dataArr[3];
-      if (timestamp > dataArr[3]) {
-          dataArr[4] = timestamp - dataArr[3];
-      }
-      dataArr[3] = timestamp;
-      env->ReleaseLongArrayElements(data, dataArr, 0);
-    }
-
     AVFrame *frame = info->frame;
 
     void *pixels;
@@ -656,7 +1008,7 @@ static bool to_android_bitmap (JNIEnv *env, VideoInfo *info, jobject bitmap, jlo
           frame->height == info->srcHeight && frame->format == info->srcFormat) {
         // TODO: find out why sws_scale doesn't support transparency (AV_PIX_FMT_YUVA420P) properly
         // note: for now, updated libyuv + kYvuI601Constants in I420AlphaToARGBMatrix fixes AV_PIX_FMT_YUVA420P issue - but still needs to be researched
-        drawn = scaleFrame(info->scale_ctx, frame, pixels, bitmapInfo);
+        drawn = scaleFrame(info, info->scale_ctx, frame, pixels, bitmapInfo);
       } else if (info->scale_ctx == nullptr && copyFrame(frame, pixels, bitmapInfo)) {
         drawn = true;
       } else {
@@ -668,15 +1020,32 @@ static bool to_android_bitmap (JNIEnv *env, VideoInfo *info, jobject bitmap, jlo
   return drawn;
 }
 
+static jint draw_frame (JNIEnv *env, VideoInfo *info, jobject bitmap, bool hasLooped) {
+  const bool drawn = to_android_bitmap(env, info, bitmap);
+  if (!drawn) {
+    loge(TAG_GIF_LOADER, "can't draw frame %dx%d, format: %d, %s", info->frame->width,
+         info->frame->height, info->frame->format, info->path.c_str());
+    info->is_broken = true;
+  }
+  av_frame_unref(info->frame);
+  return drawn ? (hasLooped ? 2 : 1) : 0;
+}
+
+// Without a bitmap, the frame is only decoded, and the next call draws it or skips it
 JNI_FUNC(jint, getVideoFrame, jlong ptr, jobject bitmap, jlongArray data) {
-  if (ptr == 0 || bitmap == nullptr) {
+  if (ptr == 0) {
     return 0;
   }
   VideoInfo *info = jni::jlong_to_ptr<VideoInfo *>(ptr);
   if (info->is_broken) {
     return 0;
   }
-  DecodedBy decoded(info->maxSide);
+  if (info->has_pending_frame && bitmap != nullptr) {
+    info->has_pending_frame = false;
+    return draw_frame(env, info, bitmap, info->pending_frame_looped);
+  }
+  drop_pending_frame(info);
+  DecodedBy decoded(info->maxSide, info->memory);
 
   bool gotFrame = false;
   bool hasLooped = false;
@@ -821,17 +1190,14 @@ JNI_FUNC(jint, getVideoFrame, jlong ptr, jobject bitmap, jlongArray data) {
   }
 
   if (gotFrame) {
-    const bool drawn = to_android_bitmap(env, info, bitmap, data);
-    if (!drawn) {
-      loge(TAG_GIF_LOADER, "can't draw frame %dx%d, format: %d, %s", info->frame->width,
-           info->frame->height, info->frame->format, info->path.c_str());
-      info->is_broken = true;
-    }
+    update_timestamps(env, info, data);
     info->has_decoded_frames = true;
-    av_frame_unref(info->frame);
-    if (drawn) {
+    if (bitmap == nullptr) {
+      info->has_pending_frame = true;
+      info->pending_frame_looped = hasLooped;
       return hasLooped ? 2 : 1;
     }
+    return draw_frame(env, info, bitmap, hasLooped);
   }
 
   return 0;

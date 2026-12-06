@@ -250,7 +250,9 @@ public class AudioService extends Service implements TGPlayerController.TrackLis
     if (isInitialized()) {
       this.trackIndex = newIndex;
       this.playState = playState;
-      setTrack(tdlib, newTrack);
+      if (isSupportedTrack(newTrack)) {
+        setTrack(tdlib, newTrack);
+      }
     }
   }
 
@@ -308,6 +310,25 @@ public class AudioService extends Service implements TGPlayerController.TrackLis
   }
 
   @Override
+  public void onTrackListItemChanged (
+    Tdlib tdlib,
+    TdApi.Message track,
+    int position,
+    boolean fileChanged
+  ) {
+    if (!isInitialized() || position != trackIndex || !isSupportedTrack(track)) {
+      return;
+    }
+    if (fileChanged) {
+      changeTrack(tdlib, track);
+    } else {
+      currentAudio = ((TdApi.MessageAudio) track.content).audio;
+      setSessionMetadata();
+      updateNotification();
+    }
+  }
+
+  @Override
   public void onTrackListItemRangeAdded (Tdlib tdlib, List<TdApi.Message> addedItems, boolean areNew) {
     if (!isInitialized()) {
       return;
@@ -340,6 +361,7 @@ public class AudioService extends Service implements TGPlayerController.TrackLis
 
   private Tdlib currentTdlib;
   private TdApi.Message currentTrack;
+  private TdApi.Audio currentAudio;
   private Bitmap currentCover, oldCover;
   private Bitmap emptyCover;
 
@@ -365,7 +387,10 @@ public class AudioService extends Service implements TGPlayerController.TrackLis
     if (currentTdlib == tdlib && TGPlayerController.compareTracks(currentTdlib, tdlib, currentTrack, track)) {
       return;
     }
+    changeTrack(tdlib, track);
+  }
 
+  private void changeTrack (Tdlib tdlib, TdApi.Message track) {
     boolean hadTrack = currentTrack != null;
     boolean hasTrack = track != null;
 
@@ -376,6 +401,7 @@ public class AudioService extends Service implements TGPlayerController.TrackLis
 
     this.currentTdlib = tdlib;
     this.currentTrack = track;
+    this.currentAudio = hasTrack ? ((TdApi.MessageAudio) track.content).audio : null;
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       if (currentCover != null) {
         this.oldCover = recycleBitmap(oldCover);
@@ -547,7 +573,7 @@ public class AudioService extends Service implements TGPlayerController.TrackLis
 
   private void setSessionMetadata () {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && mediaSession != null) {
-      TdApi.Audio audio = ((TdApi.MessageAudio) currentTrack.content).audio;
+      TdApi.Audio audio = currentAudio;
       android.media.session.MediaSession session = (android.media.session.MediaSession) mediaSession;
       android.media.MediaMetadata.Builder b = new android.media.MediaMetadata.Builder();
       b.putString(
@@ -695,7 +721,7 @@ public class AudioService extends Service implements TGPlayerController.TrackLis
       b.setShowWhen(isPlaying);
     }
 
-    TdApi.Audio audio = ((TdApi.MessageAudio) currentTrack.content).audio;
+    TdApi.Audio audio = currentAudio;
 
     b.setContentTitle(TD.getTitle(audio));
     b.setContentText(TD.getSubtitle(audio));

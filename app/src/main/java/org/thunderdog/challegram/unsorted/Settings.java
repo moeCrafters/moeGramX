@@ -527,6 +527,7 @@ public class Settings {
   public static final long TUTORIAL_MULTIPLE_LINK_PREVIEWS = 1 << 20;
   public static final long TUTORIAL_PLAYBACK_SPEED_HOLD = 1 << 21;
   public static final long TUTORIAL_PLAYBACK_SPEED_SWIPE = 1 << 22;
+  public static final long TUTORIAL_INPUT_QUOTE_BUTTON = 1 << 23;
 
   @Nullable
   private Long _tutorialFlags;
@@ -6684,9 +6685,7 @@ public class Settings {
     pmc.putLong(KEY_TDLIB_CRASH_PREFIX, crashId + 1);
     // save crash
     crash.saveTo(pmc, keyPrefix);
-    // apply & flush
     pmc.apply();
-    pmc.flush();
   }
 
   public boolean setCrashFlag (Crash info, int flag, boolean enabled) {
@@ -6792,6 +6791,9 @@ public class Settings {
   // Sync
 
   public long getPeriodicSyncFrequencySeconds () {
+    if (isReceivingPushMessages()) {
+      return TimeUnit.HOURS.toSeconds(1);
+    }
     // TODO
     return Build.VERSION.SDK_INT >= Build.VERSION_CODES.N ? TimeUnit.MINUTES.toSeconds(30) : TimeUnit.HOURS.toSeconds(1);
   }
@@ -7436,6 +7438,13 @@ public class Settings {
 
   public int getLastReceivedPushMessageTtl () {
     return pmc.getInt(KEY_PUSH_LAST_TTL, 0);
+  }
+
+  public boolean isReceivingPushMessages () {
+    long receivedTime = getLastReceivedPushMessageReceivedTime();
+    long now = System.currentTimeMillis();
+    return receivedTime <= now && now - receivedTime < TimeUnit.DAYS.toMillis(1) &&
+      !TdlibManager.hasPushErrors();
   }
 
   public interface PushStatsListener {

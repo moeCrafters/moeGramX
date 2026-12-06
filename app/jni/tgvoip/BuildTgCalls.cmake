@@ -20,8 +20,6 @@ add_library(tgcalls STATIC
   "${TGCALLS_DIR}/tgcalls/platform/android/VideoCameraCapturer.cpp"
   "${TGCALLS_DIR}/tgcalls/platform/android/VideoCapturerInterfaceImpl.cpp"
 
-  "${TGCALLS_DIR}/tgcalls/Manager.cpp"
-  "${TGCALLS_DIR}/tgcalls/MediaManager.cpp"
   "${TGCALLS_DIR}/tgcalls/AudioDeviceHelper.cpp"
   "${TGCALLS_DIR}/tgcalls/ChannelManager.cpp"
   "${TGCALLS_DIR}/tgcalls/CodecSelectHelper.cpp"
@@ -31,10 +29,8 @@ add_library(tgcalls STATIC
   "${TGCALLS_DIR}/tgcalls/FakeVideoTrackSource.cpp"
   "${TGCALLS_DIR}/tgcalls/FieldTrialsConfig.cpp"
   "${TGCALLS_DIR}/tgcalls/Instance.cpp"
-  "${TGCALLS_DIR}/tgcalls/InstanceImpl.cpp"
   "${TGCALLS_DIR}/tgcalls/LogSinkImpl.cpp"
   "${TGCALLS_DIR}/tgcalls/Message.cpp"
-  "${TGCALLS_DIR}/tgcalls/NetworkManager.cpp"
   "${TGCALLS_DIR}/tgcalls/SctpDataChannelProviderInterfaceImpl.cpp"
   "${TGCALLS_DIR}/tgcalls/StaticThreads.cpp"
   "${TGCALLS_DIR}/tgcalls/ThreadLocalObject.cpp"
@@ -43,18 +39,22 @@ add_library(tgcalls STATIC
   "${TGCALLS_DIR}/tgcalls/VideoCaptureInterfaceImpl.cpp"
 
   "${TGCALLS_DIR}/tgcalls/group/GroupAudioCapturePostProcessor.cpp"
+  "${TGCALLS_DIR}/tgcalls/group/GroupAv1Decision.cpp"
   "${TGCALLS_DIR}/tgcalls/group/GroupExternalAudio.cpp"
   "${TGCALLS_DIR}/tgcalls/group/GroupFrameTransformer.cpp"
   "${TGCALLS_DIR}/tgcalls/group/GroupInstanceCustomImpl.cpp"
   "${TGCALLS_DIR}/tgcalls/group/GroupInstanceReferenceImpl.cpp"
   "${TGCALLS_DIR}/tgcalls/group/GroupJoinPayloadInternal.cpp"
   "${TGCALLS_DIR}/tgcalls/group/GroupNetworkManager.cpp"
+  "${TGCALLS_DIR}/tgcalls/group/GroupOpusDred.cpp"
+  "${TGCALLS_DIR}/tgcalls/group/GroupReferenceFieldTrials.cpp"
+  "${TGCALLS_DIR}/tgcalls/group/GroupVideoPayloadTypes.cpp"
   "${TGCALLS_DIR}/tgcalls/group/ScreencastSendParameters.cpp"
 
   "${TGCALLS_DIR}/tgcalls/v2/ContentNegotiation.cpp"
-  "${TGCALLS_DIR}/tgcalls/v2/DirectNetworkingImpl.cpp"
   "${TGCALLS_DIR}/tgcalls/v2/ExternalSignalingConnection.cpp"
   "${TGCALLS_DIR}/tgcalls/v2/MtProtoDtlsTransport.cpp"
+  "${TGCALLS_DIR}/tgcalls/v2/InstanceNetworking.cpp"
   "${TGCALLS_DIR}/tgcalls/v2/InstanceV2Impl.cpp"
   "${TGCALLS_DIR}/tgcalls/v2/InstanceV2CompatImpl.cpp"
   "${TGCALLS_DIR}/tgcalls/v2/InstanceV2ReferenceImpl.cpp"
@@ -76,6 +76,14 @@ target_include_directories(tgcalls PRIVATE
 target_include_directories(tgcalls PUBLIC
   "${TGCALLS_DIR}"
   "${TGCALLS_DIR}/tgcalls"
+)
+
+target_compile_definitions(tgcalls PRIVATE
+  TGCALLS_ENABLE_OPUS_DRED
+)
+# Before the headers of Chromium's third_party: opus as the app builds it
+target_include_directories(tgcalls BEFORE PRIVATE
+  "${STUB_DIR}"
 )
 
 target_compile_options(tgcalls PUBLIC

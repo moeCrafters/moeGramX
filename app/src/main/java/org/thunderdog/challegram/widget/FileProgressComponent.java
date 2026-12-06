@@ -800,7 +800,7 @@ public class FileProgressComponent implements TdlibFilesManager.FileListener, Fa
           if (file.remote.isUploadingActive || isSendingMessage) {
             tdlib.deleteMessagesIfOk(chatId, new long[] {messageId}, true);
           } else {
-            tdlib.files().cancelDownloadOrUploadFile(file.id, false, true);
+            tdlib.files().cancelDownloadOrUploadFile(file, false, true);
           }
           return true;
         }
@@ -1610,7 +1610,7 @@ public class FileProgressComponent implements TdlibFilesManager.FileListener, Fa
 
   public void pauseDownload (boolean weak) {
     if (file != null && currentState == TdlibFilesManager.STATE_IN_PROGRESS) {
-      tdlib.files().cancelDownloadOrUploadFile(file.id, weak, false);
+      tdlib.files().cancelDownloadOrUploadFile(file, weak, false);
     }
   }
 

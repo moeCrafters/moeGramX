@@ -61,6 +61,7 @@ import org.thunderdog.challegram.navigation.ViewController;
 import org.thunderdog.challegram.support.ViewSupport;
 import org.thunderdog.challegram.telegram.CallProblems;
 import org.thunderdog.challegram.telegram.ConnectionListener;
+import org.thunderdog.challegram.telegram.GlobalCallProblemsListener;
 import org.thunderdog.challegram.telegram.GlobalTokenStateListener;
 import org.thunderdog.challegram.telegram.SessionListener;
 import org.thunderdog.challegram.telegram.StickersListener;
@@ -115,7 +116,7 @@ public class SettingsController extends ViewController<Void> implements
   Menu, MoreDelegate, OptionDelegate,
   TdlibCache.MyUserDataChangeListener, ConnectionListener, StickersListener, MediaLayout.MediaGalleryCallback,
   ActivityResultHandler, View.OnLongClickListener, SessionListener, GlobalTokenStateListener, TdlibCache.UserDataChangeListener,
-  TdlibOptionListener {
+  TdlibOptionListener, GlobalCallProblemsListener {
 
   private final AvatarPickerManager avatarPickerManager;
   private ComplexHeaderView headerCell;
@@ -152,6 +153,7 @@ public class SettingsController extends ViewController<Void> implements
       tdlib.listeners().subscribeToStickerUpdates(this);
     } else {
       // Problems may have been fixed on the screens opened from here
+      CallProblems.refresh(tdlib);
       checkErrors(true);
       loadActiveSessions();
     }
@@ -859,6 +861,7 @@ public class SettingsController extends ViewController<Void> implements
     tdlib.listeners().addOptionsListener(this);
     TGLegacyManager.instance().addEmojiListener(adapter);
     TdlibManager.instance().global().addTokenStateListener(this);
+    TdlibManager.instance().global().addCallProblemsListener(this);
 
     loadActiveSessions();
 
@@ -873,6 +876,11 @@ public class SettingsController extends ViewController<Void> implements
   @Override
   public void onSessionCanAcceptCallsChanged (Tdlib tdlib, long sessionId, boolean canAcceptCalls) {
     runOnUiThreadOptional(() -> checkCallErrors(true));
+  }
+
+  @Override
+  public void onCallProblemsChanged () {
+    checkCallErrors(true);
   }
 
   private boolean loadingActiveSessions;
@@ -1147,6 +1155,7 @@ public class SettingsController extends ViewController<Void> implements
     tdlib.listeners().removeOptionListener(this);
     TGLegacyManager.instance().removeEmojiListener(adapter);
     TdlibManager.instance().global().removeTokenStateListener(this);
+    TdlibManager.instance().global().removeCallProblemsListener(this);
     headerCell.performDestroy();
   }
 
@@ -1443,7 +1452,7 @@ public class SettingsController extends ViewController<Void> implements
         });
       }
     } else if (viewId == R.id.btn_copyDebug) {
-      UI.copyText(U.getUsefulMetadata(tdlib), R.string.CopiedText);
+      copyReportDetails();
     } else if (viewId == R.id.btn_themeSettings) {
       navigateTo(new SettingsThemeController(context, tdlib));
     } else if (viewId == R.id.btn_tweakSettings) {
@@ -1670,7 +1679,7 @@ public class SettingsController extends ViewController<Void> implements
       if (id == R.id.btn_copyText) {
         UI.copyText(Lang.getAppBuildAndVersion(tdlib), R.string.CopiedText);
       } else if (id == R.id.btn_copyDebug) {
-        UI.copyText(U.getUsefulMetadata(tdlib), R.string.CopiedText);
+        copyReportDetails();
       } else if (id == R.id.btn_pushService) {
         SettingsBugController c = new SettingsBugController(context, tdlib);
         c.setArguments(new SettingsBugController.Args(SettingsBugController.Section.PUSH));
@@ -1691,6 +1700,11 @@ public class SettingsController extends ViewController<Void> implements
       }
       return true;
     });
+  }
+
+  private void copyReportDetails () {
+    String details = U.getUsefulMetadata(tdlib);
+    UI.copyText(TD.toExpandableQuoteCopyText(details), R.string.CopiedText);
   }
 
   @Override

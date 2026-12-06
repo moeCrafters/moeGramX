@@ -2816,6 +2816,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
           obtainSilentMode()
         );
         tdlib.sendMessage(chat.id, topicId, null, sendOptions, new TdApi.InputMessageGame(start.getUserId(), start.getArgument()));
+        return;
       } else if (start.useDeepLinking()) {
         if (!ChatId.isUserChat(chat.id) || start.ignoreExplicitUserInteraction()) {
           tdlib.sendBotStartMessage(start.getUserId(), chat.id, start.getArgument());
@@ -6003,7 +6004,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
       } else if (id == R.id.btn_pauseFile) {
         TdApi.File file = TD.getFile(selectedMessage);
         if (file != null && file.local.isDownloadingActive && !tdlib.context().player().isPlayingFileId(file.id)) {
-          tdlib.files().cancelDownloadOrUploadFile(file.id, false, true);
+          tdlib.files().cancelDownloadOrUploadFile(file, false, true);
         }
         return true;
       } else if (id == R.id.btn_viewStatistics) {
@@ -6165,9 +6166,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     float bottomButtonFactor = bottomBarVisible.getFloatValue();
     float scrollFactor = scrollToBottomVisible.getFloatValue();
     float detachFactor = mode == MoexConfig.CHANNEL_BOTTOM_BAR_ROUND ? 1f : mode == MoexConfig.CHANNEL_BOTTOM_BAR_STATIC ? 0f : scrollFactor;
-    int barHeight = Screen.dp(48f) + extraBottomInset;
-    int baseY = needSearchControlsTranslate() ? (int) ((float) barHeight * MathUtils.clamp(searchControlsFactor)) : 0;
-    float fromY = bottomButtonFactor == 1f ? baseY : baseY + (int) ((float) barHeight * (1f - bottomButtonFactor));
+    float fromY = getBottomBarY();
     float alpha = (1f - 1f * detachFactor * (1f - bottomButtonFactor)) * (1f - searchControlsFactor);
     int moveBy = Screen.dp(74f) - Screen.dp(16f);
     float toY = -getButtonsOffset() - Screen.dp(16f) - moveBy * (mode == MoexConfig.CHANNEL_BOTTOM_BAR_ROUND ? scrollFactor : 1f) - moveBy * mentionButtonFactor + (bottomWrap.getVisibility() == View.VISIBLE ? 0 : extraBottomInsetWithoutIme); //  -getReplyOffset() - (Screen.dp(74f) - Screen.dp(48f)) / 2f;
@@ -6180,6 +6179,39 @@ public class MessagesController extends ViewController<MessagesController.Argume
     if (bottomBar.getVisibility() != desiredVisibility) {
       bottomBar.setVisibility(desiredVisibility);
     }
+    final int bottomCover = getBottomCover();
+    if (this.bottomCover != bottomCover) {
+      this.bottomCover = bottomCover;
+      manager.invalidateStickyElements();
+    }
+  }
+
+  private float getBottomBarY () {
+    final float bottomButtonFactor = bottomBarVisible.getFloatValue();
+    final int barHeight = Screen.dp(48f) + extraBottomInset;
+    final int baseY = needSearchControlsTranslate() ?
+      (int) ((float) barHeight * MathUtils.clamp(searchControlsFactor)) : 0;
+    return bottomButtonFactor == 1f ? baseY :
+      baseY + (int) ((float) barHeight * (1f - bottomButtonFactor));
+  }
+
+  private int bottomCover;
+
+  public int getBottomCover () {
+    // The list ends above the bottom inset
+    if (bottomBar == null || bottomWrap == null || bottomWrap.getVisibility() == View.VISIBLE) {
+      return 0;
+    }
+    final int height = Screen.dp(48f);
+    final float detachFactor = scrollToBottomVisible.getFloatValue();
+    final float barCover = (height - getBottomBarY()) * (1f - detachFactor);
+    float searchCover = 0f;
+    if (searchControlsFactor > 0f) {
+      searchCover = needSearchControlsTranslate() ?
+        height - (Screen.dp(49f) + extraBottomInset) * (1f - searchControlsFactor) :
+        height * searchControlsFactor;
+    }
+    return Math.round(Math.max(0f, Math.min(height, Math.max(barCover, searchCover))));
   }
 
   private static final int ANIMATOR_BOTTOM_BUTTON = 12;
@@ -7187,7 +7219,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
           return !Td.equalsTo(oldText, newText);
         }
         default: {
-          Td.assertMessageContent_37851fea();
+          Td.assertMessageContent_e4738066();
           break;
         }
       }
@@ -7612,7 +7644,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
         break;
       }
       default: {
-        Td.assertMessageContent_37851fea();
+        Td.assertMessageContent_e4738066();
         throw Td.unsupported(editContext.message.content);
       }
     }
@@ -7968,7 +8000,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
         switch (status.getStatusCode()) {
           case LocationSettingsStatusCodes.RESOLUTION_REQUIRED: {
             try {
-              status.startResolutionForResult(context(), Intents.ACTIVITY_RESULT_RESOLUTION);
+              status.startResolutionForResult(context(), Intents.ACTIVITY_RESULT_RESOLUTION_BOT);
             } catch (Throwable t) {
               getCustomCurrentLocation(destroyKeyboard, true, false);
             }
@@ -8583,8 +8615,16 @@ public class MessagesController extends ViewController<MessagesController.Argume
           // TODO
           break;
         }
+        case TdApi.ChatActionBarBotInvite.CONSTRUCTOR: {
+          TdApi.ChatActionBarBotInvite botInvite = (TdApi.ChatActionBarBotInvite) actionBar;
+          items.add(newReportItem(chatId, false));
+          if (botInvite.canUnarchive) {
+            items.add(newUnarchiveItem(chatId));
+          }
+          break;
+        }
         default: {
-          Td.assertChatActionBar_eedc82ed();
+          Td.assertChatActionBar_8cc14ec5();
           throw Td.unsupported(actionBar);
         }
       }
@@ -9098,6 +9138,11 @@ public class MessagesController extends ViewController<MessagesController.Argume
           @Override
           public void onWantsOpenTextFormattingKeyboard () {
             openEmojiKeyboard();
+          }
+
+          @Override
+          public boolean allowTranslation () {
+            return !isSecretChat();
           }
         });
 
@@ -10590,7 +10635,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
       return;
     }
     switch (requestCode) {
-      case Intents.ACTIVITY_RESULT_RESOLUTION: {
+      case Intents.ACTIVITY_RESULT_RESOLUTION_BOT: {
         getCurrentLocation(currentShareLocationDestroyKeyboard, googleClient);
         break;
       }
@@ -11617,11 +11662,15 @@ public class MessagesController extends ViewController<MessagesController.Argume
       if (ChatId.toBasicGroupId(getChatId()) == basicGroup.id) {
         if (migratedToSupergroup) {
           long newChatId = ChatId.fromSupergroupId(basicGroup.upgradedToSupergroupId);
-          tdlib.chat(newChatId, ignored -> tdlib.uiExecute(() -> {
-            if (manager != null) {
-              manager.destroy(this);
+          tdlib.chat(newChatId, newChat -> tdlib.uiExecute(() -> {
+            if (newChat != null) {
+              if (manager != null) {
+                manager.destroy(this);
+              }
+              setArguments(new Arguments(tdlib, openedFromChatList, newChat, null, null, null));
+            } else if (ChatId.toBasicGroupId(getChatId()) == basicGroup.id) {
+              updateBottomBar(true);
             }
-            setArguments(new Arguments(tdlib, openedFromChatList, tdlib.chatStrict(newChatId), null, null, null));
           }));
         } else {
           updateBottomBar(true);

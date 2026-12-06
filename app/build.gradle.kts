@@ -215,7 +215,20 @@ val patchOpusTask = tasks.register<PatchOpusTask>(
   outputDir.set(layout.buildDirectory.dir(
     "generated/tgx/opus"
   ))
+  modelCacheDir.set(gradle.gradleUserHomeDir.resolve("caches/tgx/opus"))
   dependsOn(validateGitSetupTask)
+}
+
+val generateOpusDnnWeightsTask = tasks.register<GenerateOpusDnnWeightsTask>(
+  "generateOpusDnnWeights"
+) {
+  group = "Setup"
+  description = "Generates the weights of DRED and deep PLC of opus for calls"
+  msys2Dir.set(msys2Directory(config.msys2Dir))
+  opusDir.set(patchOpusTask.flatMap { it.outputDir })
+  outputDir.set(layout.buildDirectory.dir(
+    "generated/tgx/opus-dnn-weights"
+  ))
 }
 
 val buildLibvpxTasks = Sdk.VARIANTS.values.filter {
@@ -296,16 +309,21 @@ val buildTlottieTasks = Sdk.VARIANTS.values.filter {
       })
       sdkFlavor.set(sdkVariant.flavor)
       abi.set(abiFilter)
-      // Optimizations guided by the profile of drawing on a device of the ABI, see
-      // generateTlottieProfile
-      val profileFile = layout.projectDirectory.file("jni/tlottie/${abiFilter}.profdata")
+      // Branch protection builds core and alloc, and a build script of their dependencies is a
+      // program of the host, which Rust for Windows links only with Visual Studio
+      val isProtected = sdkVariant.usesBranchProtection && abiFilter == "arm64-v8a" &&
+        !hostTag.get().startsWith("windows")
+      branchProtection.set(isProtected)
+      val profileName = if (isProtected) "$abiFilter-protected" else abiFilter
+      val profileFile = layout.projectDirectory.file("jni/tlottie/${profileName}.profdata")
       if (profileFile.asFile.exists()) {
         profile.set(profileFile)
         profiles.set(layout.projectDirectory.file("jni/tlottie/profiles.properties"))
       }
-      // Output
+      // Output, shared by flavors with the same options
+      val buildFolder = if (isProtected) "protected" else "plain"
       buildDir.set(layout.buildDirectory.dir(
-        "generated/tgx/tlottie-build/${abiFilter}"
+        "generated/tgx/tlottie-build/${buildFolder}/${abiFilter}"
       ))
       outputDir.set(layout.buildDirectory.dir(
         "generated/tgx/tlottie/${sdkVariant.flavor}/${abiFilter}"
@@ -319,30 +337,6 @@ val buildTlottieTask = tasks.register("buildTlottie") {
   group = "Setup"
   description = "Builds tlottie for all flavors and abis (${buildTlottieTasks.size} total)"
   dependsOn(buildTlottieTasks.values)
-}
-
-// Profiles of drawing of tlottie, made by hand on a device of the ABI after updates of tlottie or
-// Rust, e.g. ANDROID_SERIAL=<device> ./gradlew ":app:generateTlottieProfile[arm64-v8a]"
-// -Ptlottie.samples=<folder with emoji, sticker and effect>. x86 and x86_64 have no device to make
-// them on
-val tlottieSamples = providers.gradleProperty("tlottie.samples").map { File(it) }
-listOf("arm64-v8a", "armeabi-v7a").filter { it in globalAbiFilters }.forEach { abiFilter ->
-  tasks.register<GenerateTlottieProfileTask>("generateTlottieProfile[$abiFilter]") {
-    group = "Setup"
-    description = "Makes the profile of drawing of tlottie for $abiFilter on a connected device"
-    sdkDir.set(File(config.sdkDir))
-    ndkVersion.set(config.build.primaryNdkVersion)
-    hostTag.set(findHostTag())
-    rustDir.set(File(config.rustDir))
-    rustVersion.set(config.build.rustVersion)
-    abi.set(abiFilter)
-    inputDir.set(layout.projectDirectory.dir("jni/third_party/tlottie"))
-    runner.set(layout.projectDirectory.file("jni/tlottie/profile.c"))
-    samples.fileProvider(tlottieSamples)
-    profile.set(layout.projectDirectory.file("jni/tlottie/$abiFilter.profdata"))
-    profiles.set(layout.projectDirectory.file("jni/tlottie/profiles.properties"))
-    buildDir.set(layout.buildDirectory.dir("generated/tgx/tlottie-profile/$abiFilter"))
-  }
 }
 
 val buildFfmpegTasks = Sdk.VARIANTS.values.filter {
@@ -484,6 +478,8 @@ android {
     buildConfigString("LANGUAGE_PACK", Telegram.LANGUAGE_PACK)
 
     buildConfigString("THEME_FILE_EXTENSION", App.THEME_EXTENSION)
+
+    buildConfigString("OPUS_DNN_WEIGHTS_ASSET", Config.OPUS_DNN_WEIGHTS_ASSET)
 
     // Migrated from abi flavors
 
@@ -677,6 +673,7 @@ android {
             "-DCMAKE_C_FLAGS=-D_LARGEFILE_SOURCE=1 ${flags.joinToString(" ")}",
             "-DCMAKE_CXX_FLAGS=-std=c++17 ${flags.joinToString(" ")}",
             "-DTGX_FLAVOR=${variant.flavor}",
+            "-DTGX_BRANCH_PROTECTION=${if (variant.usesBranchProtection) "ON" else "OFF"}",
             "-DTGX_ROOT_DIR=${project.isolated.rootProject.projectDirectory.asFile.absoluteFile.invariantSeparatorsPath}",
             "-DFFMPEG_LIBS=${Config.FFMPEG_LIBS.joinToString(";")}"
           )
@@ -865,6 +862,11 @@ android {
         )
         addGeneratedSourceDirectory(
           generateEmojiSetsTask, GenerateEmojiSetsTask::kotlinOutputDir
+        )
+      }
+      if (!sdkVariant.isLegacy) {
+        variant.sources.assets?.addGeneratedSourceDirectory(
+          generateOpusDnnWeightsTask, GenerateOpusDnnWeightsTask::outputDir
         )
       }
 
@@ -1113,7 +1115,12 @@ dependencies {
     libs.androidx.exifinterface.legacy,
     libs.androidx.exifinterface.latest
   )
-  implementation(libs.androidx.biometric)
+  flavorImplementation(
+    libs.androidx.biometric.legacy,
+    libs.androidx.biometric.legacy,
+    libs.androidx.biometric.legacy,
+    libs.androidx.biometric.latest
+  )
   Sdk.VARIANTS.values
     .filter {
       "sinceMarshmallowPreQ" in findExtraFolders(it)
@@ -1135,21 +1142,25 @@ dependencies {
   flavorImplementation(
     libs.androidx.camera.camera2.legacy,
     libs.androidx.camera.camera2.legacy,
+    libs.androidx.camera.camera2.marshmallow,
     libs.androidx.camera.camera2.latest
   )
   flavorImplementation(
     libs.androidx.camera.video.legacy,
     libs.androidx.camera.video.legacy,
+    libs.androidx.camera.video.marshmallow,
     libs.androidx.camera.video.latest
   )
   flavorImplementation(
     libs.androidx.camera.lifecycle.legacy,
     libs.androidx.camera.lifecycle.legacy,
+    libs.androidx.camera.lifecycle.marshmallow,
     libs.androidx.camera.lifecycle.latest
   )
   flavorImplementation(
     libs.androidx.camera.view.legacy,
     libs.androidx.camera.view.legacy,
+    libs.androidx.camera.view.marshmallow,
     libs.androidx.camera.view.latest
   )
   // Google Play Services: https://developers.google.com/android/guides/releases
