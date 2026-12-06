@@ -163,4 +163,5 @@
   <string name="DrawerItems">Side menu items</string>
   <string name="DrawerSettingsLocked">Settings always stays in the side menu</string>
   <string name="ScanQRFullSubtitleLink">Scan the QR code to log in or open a link.</string>
+  <string name="url_privacyMoePolicy" translatable="false">https://moe.kirao.cat/privacy</string>
 </resources>

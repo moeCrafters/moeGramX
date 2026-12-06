@@ -4348,7 +4348,7 @@ public class TdlibUi extends Handler {
   }
 
   public void openPrivacyPolicy (TdlibDelegate context) {
-    tdlib.ui().openUrl(context, Lang.getStringSecure(R.string.url_privacyPolicy), new TdlibUi.UrlOpenParameters().forceInstantView());
+    tdlib.ui().openUrl(context, Lang.getStringSecure(R.string.url_privacyMoePolicy), new TdlibUi.UrlOpenParameters().forceInstantView());
   }
 
   public void editLoginEmail (ViewController<?> context) {
