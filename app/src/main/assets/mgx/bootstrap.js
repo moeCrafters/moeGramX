@@ -34,7 +34,12 @@ __dispatchEvent = function (type, payloadJson) {
 };
 
 var __timers = [];
-function setTimeout(fn, ms) { var id = 't' + (++__idCounter); __timers.push({id: id, at: __now() + (ms || 0), fn: fn}); return id; }
+function setTimeout(fn, ms) {
+  var id = 't' + (++__idCounter);
+  __timers.push({id: id, at: __now() + (ms || 0), fn: fn});
+  __bridgeCall('time.schedule', {ms: Math.max(0, ms || 0)});
+  return id;
+}
 function __now() { return __bridgeCall('time.now', {}).ms || 0; }
 function __runTimers() {
   var now = __now();
@@ -55,7 +60,7 @@ function JH (h) { this.__h = h; }
 function Java$call (payload) { return __bridgeCall('java', payload); }
 JH.prototype.call = function (method) { return __jv(Java$call({op: 'call', h: this.__h, method: method, args: __args(arguments)})); };
 JH.prototype.get = function (name) { return __jv(Java$call({op: 'get', h: this.__h, name: name})); };
-JH.prototype.set = function (name, v) { Java$call({op: 'set', h: this.__h, name: name, v: __out(v)}); };
+JH.prototype.set = function (name, v) { var r = Java$call({op: 'set', h: this.__h, name: name, v: __out(v)}); if (r.err) throw new Error(r.err); };
 function __outAll (a) { var out = []; for (var i = 0; i < a.length; i++) out.push(__out(a[i])); return out; }
 JH.prototype.$static = function (method) {
   var rest = Array.prototype.slice.call(arguments, 1);
@@ -70,13 +75,15 @@ JH.prototype.$new = function () {
   return __jv(Java$call({op: 'new', cls: this.__h, args: __outAll(rest), params: hints}));
 };
 JH.prototype.$sget = function (name) { return __jv(Java$call({op: 'get', cls: this.__h, name: name})); };
-JH.prototype.$sset = function (name, v) { Java$call({op: 'set', cls: this.__h, name: name, v: __out(v)}); };
+JH.prototype.$sset = function (name, v) { var r = Java$call({op: 'set', cls: this.__h, name: name, v: __out(v)}); if (r.err) throw new Error(r.err); };
 JH.prototype.hook = function (method, opts) {
   opts = opts || {};
   var beforeKey = null, afterKey = null;
   if (opts.before) { beforeKey = 'cb' + (++__idCounter); __hookCbs[beforeKey] = opts.before; }
   if (opts.after) { afterKey = 'cb' + (++__idCounter); __hookCbs[afterKey] = opts.after; }
-  var r = Java$call({op: 'hook', cls: this.__h, method: method, params: opts.params || null, priority: opts.priority || 0, beforeKey: beforeKey, afterKey: afterKey});
+  var req = {op: 'hook', cls: this.__h, method: method, params: opts.params || null, priority: opts.priority || 0, beforeKey: beforeKey, afterKey: afterKey};
+  if (opts.receiver) { req.receiver = opts.receiver; }
+  var r = Java$call(req);
   if (r.err) throw new Error(r.err);
   return r.hookId;
 };
@@ -93,5 +100,35 @@ var Java = {
     var cls = __jv(Java$call({op: 'find', name: name}));
     return cls;
   },
-  release: function (v) { if (v instanceof JH) __bridgeCall('java', {op: 'release', h: v.__h}); }
+  release: function (v) { if (v instanceof JH) __bridgeCall('java', {op: 'release', h: v.__h}); },
+  runOnUiThread: function (ops) {
+    if (!ops || !ops.length) return;
+    var batch = [];
+    for (var i = 0; i < ops.length; i++) {
+      if (ops[i]) batch.push(ops[i]);
+    }
+    if (batch.length) __bridgeCall('java', {op: 'post', ops: batch});
+  }
+};
+JH.prototype.uiCall = function (method) {
+  return {op: 'call', h: this.__h, method: method, args: __args(arguments)};
+};
+JH.prototype.uiSet = function (name, v) {
+  return {op: 'set', h: this.__h, name: name, v: __out(v)};
+};
+JH.prototype.uiStatic = function (method) {
+  var rest = Array.prototype.slice.call(arguments, 1);
+  var hints = null;
+  if (rest.length && rest[0] instanceof Array) { hints = rest.shift(); }
+  return {op: 'static', cls: this.__h, method: method, args: __outAll(rest), params: hints};
+};
+Java.unhook = function (hookId) { var r = Java$call({op: 'unhook', hookId: hookId}); if (r.err) throw new Error(r.err); };
+Java.keep = function (v) { if (v instanceof JH) { var r = Java$call({op: 'keep', h: v.__h}); if (r.err) throw new Error(r.err); } };
+function log (message) { __bridgeCall('plugin.error', { message: String(message === undefined ? '' : message) }); }
+var storage = {
+  get: function (key) {
+    var r = __bridgeCall('storage.get', { key: String(key) });
+    return r && r.value !== undefined && r.value !== null ? r.value : null;
+  },
+  set: function (key, value) { __bridgeCall('storage.set', { key: String(key), value: value === undefined ? null : value }); }
 };

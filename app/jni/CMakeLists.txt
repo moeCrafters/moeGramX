@@ -327,4 +327,11 @@ if (ANDROID_MIN_SDK_VERSION GREATER_EQUAL 21)
     "$<$<CONFIG:Release,RelWithDebInfo,MinSizeRel>:-Wl,--exclude-libs,ALL>"
     "-Wl,-z,max-page-size=16384"
   )
+  target_compile_options(qjsplugin PRIVATE -O3 -flto=thin)
+  if (TARGET qjs)
+    target_compile_options(qjs PRIVATE -O3 -flto=thin)
+  endif ()
+  target_link_options(qjsplugin PRIVATE
+    "$<$<CONFIG:Release,RelWithDebInfo,MinSizeRel>:-flto=thin>"
+  )
 endif()

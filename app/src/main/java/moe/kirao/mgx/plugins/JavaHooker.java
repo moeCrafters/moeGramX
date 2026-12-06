@@ -129,19 +129,20 @@ public final class JavaHooker {
     final int priority;
     final String beforeKey;
     final String afterKey;
-    Subscriber (String pluginId, long hookId, int priority, String beforeKey, String afterKey) {
+    final String receiverFilter;
+    Subscriber (String pluginId, long hookId, int priority, String beforeKey, String afterKey, String receiverFilter) {
       this.pluginId = pluginId;
       this.hookId = hookId;
       this.priority = priority;
       this.beforeKey = beforeKey;
       this.afterKey = afterKey;
+      this.receiverFilter = receiverFilter;
     }
   }
 
   private JavaHooker () { }
 
-  public static long hook (long runtime, Class<?> cls, String methodName, String[] paramHints,
-                           int priority, String beforeKey, String afterKey) throws Throwable {
+  public static long hook (long runtime, Class<?> cls, String methodName, String[] paramHints, int priority, String beforeKey, String afterKey, String receiverFilter) throws Throwable {
     if (!MgxNative.init()) {
       throw new IllegalStateException("lsplant unavailable");
     }
@@ -164,7 +165,7 @@ public final class JavaHooker {
         }
         entries.add(entry);
       }
-      entry.subscribers.add(new Subscriber(pluginId, ++hookIdCounter, priority, beforeKey, afterKey));
+      entry.subscribers.add(new Subscriber(pluginId, ++hookIdCounter, priority, beforeKey, afterKey, receiverFilter));
       entry.subscribers.sort((a, b) -> Integer.compare(b.priority, a.priority));
       long id = hookIdCounter;
       hookById.put(id, entry);
@@ -274,6 +275,9 @@ public final class JavaHooker {
   }
 
   private static JSONObject dispatchSubscriber (Subscriber s, HookEntry entry, String phase, Object receiver, Object[] args, Object result) {
+    if (s.receiverFilter != null && receiver != null && !s.receiverFilter.equals(receiver.getClass().getName())) {
+      return null;
+    }
     PluginRuntime rt = PluginBridge.instance().findRuntimeByPluginId(s.pluginId);
     if (rt == null || !rt.isRunning()) {
       return null;
@@ -300,6 +304,10 @@ public final class JavaHooker {
       String response = rt.callHookSync("before".equals(phase) ? s.beforeKey : s.afterKey, payload.toString(), HOOK_TIMEOUT_MS);
       if (response == null) {
         PluginManager.suspendPlugin(s.pluginId, "hook timed out or runtime died");
+        return null;
+      }
+      if (response.startsWith("\u0001REENTRANT\u0001")) {
+        Log.w(TAG, "re-entrant hook dispatch skipped: " + entry.target);
         return null;
       }
       if (response.startsWith("\u0001ERR\u0001")) {

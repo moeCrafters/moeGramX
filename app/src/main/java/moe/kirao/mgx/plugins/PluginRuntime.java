@@ -73,6 +73,13 @@ public final class PluginRuntime {
       return;
     }
     long pointer = nativePointer;
+    if (pointer != 0) {
+      try {
+        QuickJS.eval(pointer, "if (typeof __stop === 'function') { __stop(); }");
+      } catch (Throwable t) {
+        Log.w(TAG, "__stop failed for " + pluginId, t);
+      }
+    }
     nativePointer = 0;
     JavaHooker.unhookAll(pointer);
     JavaBridge.releaseAll(pointer);

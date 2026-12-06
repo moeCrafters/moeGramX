@@ -69,6 +69,8 @@ struct Runtime {
   std::mutex mutex;
   std::deque<Task *> queue;
   std::atomic<bool> running;
+  sem_t wake;
+  std::atomic<int> refs;
 };
 
 static Runtime *runtimeOf (JSContext *ctx) {
@@ -320,9 +322,9 @@ static void *runtimeThread (void *arg) {
   if (rt->rt) {
     rt->ctx = JS_NewContext(rt->rt);
     JS_SetContextOpaque(rt->ctx, rt);
-    // memory limit: 64 MB heap cap
     JS_SetMemoryLimit(rt->rt, 64LL * 1024 * 1024);
     JS_SetMaxStackSize(rt->rt, 512 * 1024);
+    JS_SetGCThreshold(rt->rt, 16LL * 1024 * 1024);
     JSValue global = JS_GetGlobalObject(rt->ctx);
     JSValue bridgeFn = JS_NewCFunction(rt->ctx, jsBridge, "__bridge", 2);
     JS_SetPropertyStr(rt->ctx, global, "__bridge", bridgeFn);
@@ -350,28 +352,68 @@ static void *runtimeThread (void *arg) {
       } else {
         runTask(rt, task);
       }
-      if (task->done) {
-        sem_post(task->done);
-      }
       if (task->type == TASK_HOOKSYNC) {
-        if (task->owners->fetch_sub(1) == 1) {
+        bool last = task->owners->fetch_sub(1) == 1;
+        if (task->done) {
+          sem_post(task->done);
+        }
+        if (last) {
           freeTask(task);
         }
-      } else if (task->type != TASK_EVAL) {
-        free(task->arg1);
-        free(task->arg2);
-        free(task->arg3);
-        delete task;
+      } else {
+        if (task->done) {
+          sem_post(task->done);
+        }
+        if (task->type != TASK_EVAL) {
+          free(task->arg1);
+          free(task->arg2);
+          free(task->arg3);
+          delete task;
+        }
       }
     } else {
-      struct timespec ts = {0, 2 * 1000 * 1000};
-      nanosleep(&ts, nullptr);
       idleSpins++;
-      if (idleSpins == 128) {
+      struct timespec ts;
+      clock_gettime(CLOCK_REALTIME, &ts);
+      ts.tv_sec += 2;
+      if (sem_timedwait(&rt->wake, &ts) == 0) {
+        idleSpins = 0;
+      }
+      if (idleSpins >= 3) {
         idleSpins = 0;
         if (rt->rt) {
           JS_RunGC(rt->rt);
         }
+      }
+    }
+  }
+  while (true) {
+    Task *task = nullptr;
+    {
+      std::lock_guard<std::mutex> lock(rt->mutex);
+      if (rt->queue.empty()) {
+        break;
+      }
+      task = rt->queue.front();
+      rt->queue.pop_front();
+    }
+    if (task->type == TASK_HOOKSYNC) {
+      bool last = task->owners->fetch_sub(1) == 1;
+      if (task->done) {
+        sem_post(task->done);
+      }
+      if (last) {
+        freeTask(task);
+      }
+    } else {
+      if (task->done) {
+        sem_post(task->done);
+      }
+      if (task->type != TASK_EVAL) {
+        free(task->arg1);
+        free(task->arg2);
+        free(task->arg3);
+        delete task;
       }
     }
   }
@@ -391,12 +433,32 @@ static Runtime *runtimeFromHandle (jlong handle) {
   return (Runtime *) (intptr_t) handle;
 }
 
+static Runtime *acquireRuntime (jlong handle) {
+  Runtime *rt = runtimeFromHandle(handle);
+  if (!rt) {
+    return nullptr;
+  }
+  rt->refs.fetch_add(1, std::memory_order_acquire);
+  return rt;
+}
+
+static void releaseRuntime (Runtime *rt) {
+  if (rt->refs.fetch_sub(1, std::memory_order_acq_rel) == 1) {
+    delete rt;
+  }
+}
+
 JNIEXPORT jlong JNICALL
 Java_moe_kirao_mgx_plugins_QuickJS_nativeCreateRuntime (JNIEnv *, jclass) {
   Runtime *rt = new Runtime();
   rt->rt = nullptr;
   rt->ctx = nullptr;
   rt->running.store(true);
+  rt->refs.store(1);
+  if (sem_init(&rt->wake, 0, 0) != 0) {
+    delete rt;
+    return 0;
+  }
   if (pthread_create(&rt->thread, nullptr, runtimeThread, rt) != 0) {
     delete rt;
     return 0;
@@ -420,7 +482,8 @@ Java_moe_kirao_mgx_plugins_QuickJS_nativeDestroyRuntime (JNIEnv *, jclass, jlong
     return;
   }
   pthread_join(rt->thread, nullptr);
-  delete rt;
+  sem_destroy(&rt->wake);
+  releaseRuntime(rt);
 }
 
 static void enqueue (JNIEnv *env, Runtime *rt, Task *task, sem_t *done) {
@@ -428,6 +491,7 @@ static void enqueue (JNIEnv *env, Runtime *rt, Task *task, sem_t *done) {
     std::lock_guard<std::mutex> lock(rt->mutex);
     rt->queue.push_back(task);
   }
+  sem_post(&rt->wake);
   if (done) {
     while (sem_wait(done) == -1 && errno == EINTR) { }
   }
@@ -435,12 +499,16 @@ static void enqueue (JNIEnv *env, Runtime *rt, Task *task, sem_t *done) {
 
 JNIEXPORT jstring JNICALL
 Java_moe_kirao_mgx_plugins_QuickJS_nativeEval (JNIEnv *env, jclass, jlong handle, jstring code) {
-  Runtime *rt = runtimeFromHandle(handle);
+  Runtime *rt = acquireRuntime(handle);
   if (!rt || !rt->ctx) {
+    if (rt) {
+      releaseRuntime(rt);
+    }
     return env->NewStringUTF(ERR_PREFIX "no runtime");
   }
   char *codeStr = xstrdup_jni(env, code);
   if (!codeStr) {
+    releaseRuntime(rt);
     return env->NewStringUTF(ERR_PREFIX "no code");
   }
   Task task;
@@ -457,20 +525,29 @@ Java_moe_kirao_mgx_plugins_QuickJS_nativeEval (JNIEnv *env, jclass, jlong handle
     free(task.result);
     free(task.arg1);
     sem_destroy(&done);
+    releaseRuntime(rt);
     return result;
   }
   jstring result = task.result ? env->NewStringUTF(task.result) : env->NewStringUTF(ERR_PREFIX "eval failed");
   free(task.result);
   free(task.arg1);
   sem_destroy(&done);
+  releaseRuntime(rt);
   return result;
 }
 
 JNIEXPORT jstring JNICALL
 Java_moe_kirao_mgx_plugins_QuickJS_nativeDispatchSync (JNIEnv *env, jclass, jlong handle, jstring funcName, jstring payloadJson, jint timeoutMs) {
-  Runtime *rt = runtimeFromHandle(handle);
+  Runtime *rt = acquireRuntime(handle);
   if (!rt || !rt->ctx) {
+    if (rt) {
+      releaseRuntime(rt);
+    }
     return nullptr;
+  }
+  if (pthread_equal(rt->thread, pthread_self())) {
+    releaseRuntime(rt);
+    return env->NewStringUTF("\x01REENTRANT\x01");
   }
   Task *task = new Task();
   memset(task, 0, sizeof(Task));
@@ -485,7 +562,7 @@ Java_moe_kirao_mgx_plugins_QuickJS_nativeDispatchSync (JNIEnv *env, jclass, jlon
     std::lock_guard<std::mutex> lock(rt->mutex);
     rt->queue.push_back(task);
   }
-  // wait with timeout
+  sem_post(&rt->wake);
   struct timespec deadline;
   clock_gettime(CLOCK_REALTIME, &deadline);
   deadline.tv_sec += timeoutMs / 1000;
@@ -505,13 +582,18 @@ Java_moe_kirao_mgx_plugins_QuickJS_nativeDispatchSync (JNIEnv *env, jclass, jlon
   if (owners->fetch_sub(1) == 1) {
     freeTask(task);
   }
+  releaseRuntime(rt);
   return out;
 }
 
 JNIEXPORT void JNICALL
 Java_moe_kirao_mgx_plugins_QuickJS_nativeDispatch (JNIEnv *env, jclass, jlong handle, jint type, jstring arg1, jstring arg2, jstring arg3) {
-  Runtime *rt = runtimeFromHandle(handle);
+  Runtime *rt = acquireRuntime(handle);
   if (!rt) {
+    return;
+  }
+  if (!rt->ctx) {
+    releaseRuntime(rt);
     return;
   }
   if (type == 2 /* DISPATCH_DESTROY */) {
@@ -523,6 +605,8 @@ Java_moe_kirao_mgx_plugins_QuickJS_nativeDispatch (JNIEnv *env, jclass, jlong ha
       rt->queue.push_back(task);
       rt->running.store(false);
     }
+    sem_post(&rt->wake);
+    releaseRuntime(rt);
     return;
   }
   Task *task = new Task();
@@ -535,6 +619,8 @@ Java_moe_kirao_mgx_plugins_QuickJS_nativeDispatch (JNIEnv *env, jclass, jlong ha
     std::lock_guard<std::mutex> lock(rt->mutex);
     rt->queue.push_back(task);
   }
+  sem_post(&rt->wake);
+  releaseRuntime(rt);
 }
 
 } // extern "C"

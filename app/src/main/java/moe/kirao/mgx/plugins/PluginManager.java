@@ -219,7 +219,9 @@ public final class PluginManager {
     InstalledPlugin plugin = new InstalledPlugin(id, target, true, displayName, null);
     plugins.put(id, plugin);
     saveMetadata();
-    startPlugin(plugin);
+    if (!safeModeActive) {
+      startPlugin(plugin);
+    }
     return id;
   }
 
@@ -253,6 +255,10 @@ public final class PluginManager {
       return;
     }
     p.enabled = enabled;
+    if (safeModeActive) {
+      saveMetadata();
+      return;
+    }
     if (enabled) {
       startPlugin(p);
     } else {
@@ -267,7 +273,7 @@ public final class PluginManager {
 
   public synchronized void restart (String id) {
     InstalledPlugin p = plugins.get(id);
-    if (p == null) {
+    if (p == null || safeModeActive) {
       return;
     }
     PluginRuntime rt = runtimeFor(id);
@@ -352,10 +358,17 @@ public final class PluginManager {
   }
 
   public synchronized void startEnabledPlugins () {
+    ArrayList<InstalledPlugin> toStart = new ArrayList<>();
     for (InstalledPlugin p : plugins.values()) {
       if (p.enabled) {
-        startPlugin(p);
+        toStart.add(p);
       }
+    }
+    for (InstalledPlugin p : toStart) {
+      if (!p.enabled) {
+        continue;
+      }
+      startPlugin(p);
     }
   }
 

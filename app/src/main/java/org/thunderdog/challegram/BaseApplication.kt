@@ -63,7 +63,13 @@ class BaseApplication : TgxApplication(), Configuration.Provider {
     try {
       moe.kirao.mgx.plugins.PluginManager.instance().init(applicationContext)
       if (!moe.kirao.mgx.plugins.PluginManager.consumeSafeModeOnce()) {
-        moe.kirao.mgx.plugins.PluginManager.instance().startEnabledPlugins()
+        Thread({
+          try {
+            moe.kirao.mgx.plugins.PluginManager.instance().startEnabledPlugins()
+          } catch (t: Throwable) {
+            android.util.Log.e("PluginManager", "Plugin startup failed", t)
+          }
+        }, "mgx-plugin-boot").start()
       }
     } catch (t: Throwable) {
       android.util.Log.e("PluginManager", "Failed to initialize plugin engine", t)

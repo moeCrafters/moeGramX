@@ -1,17 +1,6 @@
 /*
  * Low-level JS to Java reflection bridge
- *
- * Plugins receive Java objects as handles ("@h<id>").
- * Everything is driven through a JSON protocol:
- *   find {name} -> {h: classHandle}
- *   new {cls, args} -> {h} | {v} | {err}
- *   static {cls, method, args} -> ...
- *   call {h, method, args} -> ...
- *   get {h?|cls, name} -> ...
- *   set {h?|cls, name, v} -> {}
- *   release {h} -> {}
- *   hook {cls, method, params, priority, beforeKey, afterKey} -> {hookId}
- *   unhook {hookId} -> {}
+ * See the "Protocol" section in docs/plugins/ARCHITECTURE.md.
  */
 package moe.kirao.mgx.plugins;
 
@@ -51,6 +40,8 @@ public final class JavaBridge {
   }
 
   private static final ThreadLocal<List<Long>> tempScope = new ThreadLocal<>();
+  private static final java.util.Set<Long> keptIds = new java.util.HashSet<>();
+  private static final android.os.Handler MAIN_HANDLER = new android.os.Handler(android.os.Looper.getMainLooper());
 
   private JavaBridge () { }
 
@@ -112,7 +103,13 @@ public final class JavaBridge {
     if (list != null) {
       synchronized (objects) {
         for (long id : list) {
-          objects.remove(id);
+          boolean kept;
+          synchronized (keptIds) {
+            kept = keptIds.remove(id);
+          }
+          if (!kept) {
+            objects.remove(id);
+          }
         }
       }
       tempScope.remove();
@@ -132,13 +129,16 @@ public final class JavaBridge {
     if (handle == null || !handle.startsWith(HANDLE_PREFIX)) {
       return;
     }
-    List<Long> list = tempScope.get();
-    if (list == null) {
-      return;
-    }
     try {
       long id = Long.parseLong(handle.substring(HANDLE_PREFIX.length()));
-      list.remove(id);
+      List<Long> list = tempScope.get();
+      if (list != null) {
+        list.remove(id);
+      } else {
+        synchronized (keptIds) {
+          keptIds.add(id);
+        }
+      }
     } catch (NumberFormatException ignored) { }
   }
 
@@ -195,18 +195,29 @@ public final class JavaBridge {
     if (name.endsWith("[]")) {
       return Class.forName("[L" + name.substring(0, name.length() - 2) + ";", false, JavaBridge.class.getClassLoader());
     }
-    switch (name) {
-      case "int": return int.class;
-      case "long": return long.class;
-      case "boolean": return boolean.class;
-      case "byte": return byte.class;
-      case "short": return short.class;
-      case "char": return char.class;
-      case "float": return float.class;
-      case "double": return double.class;
-      case "void": return void.class;
-      default: return Class.forName(name, false, JavaBridge.class.getClassLoader());
+    return switch (name) {
+      case "int" -> int.class;
+      case "long" -> long.class;
+      case "boolean" -> boolean.class;
+      case "byte" -> byte.class;
+      case "short" -> short.class;
+      case "char" -> char.class;
+      case "float" -> float.class;
+      case "double" -> double.class;
+      case "void" -> void.class;
+      default -> Class.forName(name, false, JavaBridge.class.getClassLoader());
+    };
+  }
+
+  private static Field findField (Object receiver, String name) throws NoSuchFieldException {
+    for (Class<?> c = receiver.getClass(); c != null; c = c.getSuperclass()) {
+      try {
+        Field f = c.getDeclaredField(name);
+        f.setAccessible(true);
+        return f;
+      } catch (NoSuchFieldException ignored) { }
     }
+    throw new NoSuchFieldException(name);
   }
 
   private static Object[] toArgArray (JSONArray args) {
@@ -334,13 +345,71 @@ public final class JavaBridge {
   private static Object invoke (Member member, Object receiver, Object[] args) throws Throwable {
     try {
       if (member instanceof Method) {
-        return ((Method) member).invoke(receiver, args);
+        Class<?>[] types = ((Method) member).getParameterTypes();
+        return ((Method) member).invoke(receiver, coerceArgs(types, args));
       } else {
-        return ((Constructor<?>) member).newInstance(args);
+        Class<?>[] types = ((Constructor<?>) member).getParameterTypes();
+        return ((Constructor<?>) member).newInstance(coerceArgs(types, args));
       }
     } catch (InvocationTargetException e) {
       throw e.getCause() != null ? e.getCause() : e;
     }
+  }
+
+  private static Object[] coerceArgs (Class<?>[] types, Object[] args) {
+    if (args == null || args.length == 0) {
+      return args;
+    }
+    Object[] out = args;
+    for (int i = 0; i < types.length && i < args.length; i++) {
+      Object c = coerceArg(types[i], args[i]);
+      if (c != args[i]) {
+        if (out == args) {
+          out = new Object[args.length];
+          System.arraycopy(args, 0, out, 0, args.length);
+        }
+        out[i] = c;
+      }
+    }
+    return out;
+  }
+
+  private static Object coerceArg (Class<?> t, Object a) {
+    if (a == null) {
+      return null;
+    }
+    boolean tPrim = t.isPrimitive();
+    if (a instanceof String && (tPrim || t == Character.class || Number.class.isAssignableFrom(t))) {
+      String s = (String) a;
+      try {
+        if (t == char.class || t == Character.class) {
+          return s.length() == 1 ? Character.valueOf(s.charAt(0)) : a;
+        }
+        if (tPrim || Number.class.isAssignableFrom(t)) {
+          s = s.trim();
+          if (t == int.class || t == Integer.class) return Integer.valueOf(s);
+          if (t == long.class || t == Long.class) return Long.valueOf(s);
+          if (t == double.class || t == Double.class) return Double.valueOf(s);
+          if (t == float.class || t == Float.class) return Float.valueOf(s);
+          if (t == short.class || t == Short.class) return Short.valueOf(s);
+          if (t == byte.class || t == Byte.class) return Byte.valueOf(s);
+          if (t == boolean.class || t == Boolean.class) return Boolean.valueOf(s);
+        }
+      } catch (NumberFormatException ignored) {
+        return a;
+      }
+    }
+    if (a instanceof Number && (tPrim || Number.class.isAssignableFrom(t))) {
+      double d = ((Number) a).doubleValue();
+      if (t == float.class || t == Float.class) return (float) d;
+      if (t == double.class || t == Double.class) return a instanceof Double ? a : (Object) d;
+      if (t == int.class || t == Integer.class) return (int) d;
+      if (t == long.class || t == Long.class) return ((Number) a).longValue();
+      if (t == short.class || t == Short.class) return (short) d;
+      if (t == byte.class || t == Byte.class) return (byte) d;
+      if (t == char.class || t == Character.class) return (char) (int) d;
+    }
+    return a;
   }
 
   // === protocol ===
@@ -389,8 +458,7 @@ public final class JavaBridge {
             out.put("v", fromJava(f.get(null)));
           } else {
             Object receiver = get(request.getString("h"));
-            Field f = receiver.getClass().getDeclaredField(name);
-            f.setAccessible(true);
+            Field f = findField(receiver, name);
             out.put("v", fromJava(f.get(receiver)));
           }
           break;
@@ -402,12 +470,11 @@ public final class JavaBridge {
             Class<?> cls = resolveCls(request);
             Field f = cls.getDeclaredField(name);
             f.setAccessible(true);
-            f.set(null, value);
+            f.set(null, coerceArg(f.getType(), value));
           } else {
             Object receiver = get(request.getString("h"));
-            Field f = receiver.getClass().getDeclaredField(name);
-            f.setAccessible(true);
-            f.set(receiver, value);
+            Field f = findField(receiver, name);
+            f.set(receiver, coerceArg(f.getType(), value));
           }
           break;
         }
@@ -416,6 +483,10 @@ public final class JavaBridge {
           break;
         }
         case "hook": {
+          String receiver = request.optString("receiver", null);
+          if (receiver == null || receiver.isEmpty() || "null".equals(receiver)) {
+            receiver = null;
+          }
           long hookId = JavaHooker.hook(
             runtime,
             resolveCls(request),
@@ -423,13 +494,41 @@ public final class JavaBridge {
             hints(request),
             request.optInt("priority", 0),
             request.optString("beforeKey", null),
-            request.optString("afterKey", null)
+            request.optString("afterKey", null),
+            receiver != null && !receiver.isEmpty() ? receiver : null
           );
           out.put("hookId", hookId);
           break;
         }
         case "unhook": {
           JavaHooker.unhook(request.optLong("hookId", 0));
+          break;
+        }
+        case "keep": {
+          JavaBridge.keep(request.optString("h", null));
+          break;
+        }
+        case "post": {
+          JSONArray ops = request.optJSONArray("ops");
+          if (ops == null || ops.length() == 0) {
+            throw new IllegalArgumentException("post: no ops");
+          }
+          final long runtimeId = runtime;
+          final JSONArray batch = ops;
+          Runnable run = () -> {
+            for (int i = 0; i < batch.length(); i++) {
+              try {
+                dispatch(runtimeId, batch.getJSONObject(i));
+              } catch (Throwable t) {
+                Log.e(TAG, "post op " + i + " failed", t);
+              }
+            }
+          };
+          if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            run.run();
+          } else {
+            MAIN_HANDLER.post(run);
+          }
           break;
         }
         default:
