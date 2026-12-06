@@ -30,6 +30,7 @@ the **moest** client based on [Telegram-X](https://github.com/TGX-Android/Telegr
 - Remember message options <sup>(copy/silent/sound)
 - Do not send **choosing** sticker status<sup>typing status will be sent instead</sup>
 - Copy photo or document<sup><sup>(with photo)</sup></sup> option
+- Plugin engine — QuickJS-based plugins with ART method hooking (see [docs/plugins/README.md](docs/plugins/README.md))
 - and a bit more...
 ---
 ## Installation
@@ -63,7 +64,8 @@ the **moest** client based on [Telegram-X](https://github.com/TGX-Android/Telegr
 4. `$ cd mgx`
 5. Run `$ scripts/./setup.sh` and follow up the instructions
 6. If you plan to use GCM push messages, [setup Firebase](https://firebase.google.com/docs/android/setup) and replace `google-services.json` with the one that's suitable for the `app.id` you need
-7. Now you can open the project using **[Android Studio](https://developer.android.com/studio/)** <a href="#"><img src="https://i.imgur.com/cPvvFDP.png" align="center" width="20" height="23"/></a> or build manually from the command line: `./gradlew assembleUniversalRelease`.
+7. Run `$ scripts/build-lsplant.sh` to build LSPlant from source and publish it into Maven Local. See [docs/plugins/README.md](docs/plugins/README.md) for details.
+8. Now you can open the project using **[Android Studio](https://developer.android.com/studio/)** <a href="#"><img src="https://i.imgur.com/cPvvFDP.png" align="center" width="20" height="23"/></a> or build manually from the command line: `./gradlew assembleUniversalRelease`.
 
 #### Available flavors <img src="https://developer.android.com/static/images/logos/android.svg" align="center" width="20" height="20"/>
 
