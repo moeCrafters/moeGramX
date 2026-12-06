@@ -10,6 +10,7 @@
 #include <mutex>
 #include <deque>
 #include <string>
+#include <unordered_set>
 
 #include "quickjs/quickjs.h"
 
@@ -433,9 +434,16 @@ static Runtime *runtimeFromHandle (jlong handle) {
   return (Runtime *) (intptr_t) handle;
 }
 
+static std::mutex g_liveMutex;
+static std::unordered_set<Runtime *> g_liveRuntimes;
+
 static Runtime *acquireRuntime (jlong handle) {
   Runtime *rt = runtimeFromHandle(handle);
   if (!rt) {
+    return nullptr;
+  }
+  std::lock_guard<std::mutex> lock(g_liveMutex);
+  if (g_liveRuntimes.find(rt) == g_liveRuntimes.end()) {
     return nullptr;
   }
   rt->refs.fetch_add(1, std::memory_order_acquire);
@@ -472,6 +480,10 @@ Java_moe_kirao_mgx_plugins_QuickJS_nativeCreateRuntime (JNIEnv *, jclass) {
     delete rt;
     return 0;
   }
+  {
+    std::lock_guard<std::mutex> lock(g_liveMutex);
+    g_liveRuntimes.insert(rt);
+  }
   return (jlong) (intptr_t) rt;
 }
 
@@ -480,6 +492,10 @@ Java_moe_kirao_mgx_plugins_QuickJS_nativeDestroyRuntime (JNIEnv *, jclass, jlong
   Runtime *rt = runtimeFromHandle(handle);
   if (!rt) {
     return;
+  }
+  {
+    std::lock_guard<std::mutex> lock(g_liveMutex);
+    g_liveRuntimes.erase(rt);
   }
   pthread_join(rt->thread, nullptr);
   sem_destroy(&rt->wake);
