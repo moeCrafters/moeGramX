@@ -316,7 +316,7 @@ target_link_options(${NATIVE_LIB} PRIVATE
   "$<$<CONFIG:Release,RelWithDebInfo,MinSizeRel>:-flto=full>"
 )
 
-if (${ANDROID_ABI} STREQUAL "arm64-v8a" OR ${ANDROID_ABI} STREQUAL "x86_64")
+if (${ANDROID_ABI} STREQUAL "arm64-v8a" OR ${ANDROID_ABI} STREQUAL "x86_64" OR ${ANDROID_ABI} STREQUAL "armeabi-v7a")
   # Enable 16 KB ELF alignment.
   target_link_options(${NATIVE_LIB} PRIVATE
     "-Wl,-z,max-page-size=16384"
@@ -325,3 +325,41 @@ endif()
 
 include(AndroidNdkModules)
 android_ndk_import_module_cpufeatures()
+
+# === mgx plugin engine ===
+if (ANDROID_MIN_SDK_VERSION GREATER_EQUAL 21)
+  set(QJS_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+  set(QJS_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+  add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/plugins/quickjs ${CMAKE_CURRENT_BINARY_DIR}/quickjs-ng)
+
+  find_package(lsplant REQUIRED CONFIG)
+
+  if (ANDROID_ABI MATCHES "^arm")
+    find_package(shadowhook REQUIRED CONFIG)
+    set(MGX_HOOK_BACKEND shadowhook::shadowhook)
+  else ()
+    set(MGX_HOOK_BACKEND "") # shadowhook ships arm-only libs, so we disable the plugin engine for other abis
+  endif ()
+
+  add_library(qjsplugin SHARED
+    plugins/qjs_bridge.cpp
+    plugins/mgx_native.cpp
+    plugins/art_symbol_resolver.cpp
+  )
+  set_source_files_properties(plugins/mgx_native.cpp PROPERTIES COMPILE_OPTIONS "-std=c++20")
+  target_link_libraries(qjsplugin
+    PRIVATE qjs lsplant::lsplant ${MGX_HOOK_BACKEND} log
+  )
+  target_link_options(qjsplugin PRIVATE
+    "$<$<CONFIG:Release,RelWithDebInfo,MinSizeRel>:-Wl,--gc-sections,--icf=safe>"
+    "$<$<CONFIG:Release,RelWithDebInfo,MinSizeRel>:-Wl,--exclude-libs,ALL>"
+    "-Wl,-z,max-page-size=16384"
+  )
+  target_compile_options(qjsplugin PRIVATE -O3 -flto=thin)
+  if (TARGET qjs)
+    target_compile_options(qjs PRIVATE -O3 -flto=thin)
+  endif ()
+  target_link_options(qjsplugin PRIVATE
+    "$<$<CONFIG:Release,RelWithDebInfo,MinSizeRel>:-flto=thin>"
+  )
+endif()

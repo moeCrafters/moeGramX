@@ -172,6 +172,9 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
     } else if (viewId == R.id.btn_crashReports) {
       MoexConfig.instance().toggleCrashReports();
       adapter.updateValuedSettingById(viewId);
+    } else if (viewId == R.id.btn_plugins) {
+      PluginsController plugins = new PluginsController(context, tdlib);
+      navigateTo(plugins);
     }
   }
 
@@ -761,6 +764,11 @@ public class SettingsMoexController extends RecyclerViewController<SettingsMoexC
         items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_ChatsMoexSettings, R.drawable.baseline_chat_bubble_24, R.string.ChatsMoexSettings));
         items.add(new ListItem(ListItem.TYPE_SEPARATOR));
         items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_MiscMoexSettings, R.drawable.baseline_layers_24, R.string.Other));
+        items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
+
+        items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, R.string.MoexPlugins));
+        items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
+        items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_plugins, R.drawable.baseline_extension_24, R.string.MoexPlugins));
         items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
 
         items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, R.string.MoexLinks));

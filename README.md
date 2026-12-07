@@ -20,6 +20,7 @@ the **moest** client based on [Telegram-X](https://github.com/TGX-Android/Telegr
 ## moeGramX features
 
 - Profile channels, linked music, and private contact notes
+- QuickJS-based plugin engine (see [docs/plugins/README.md](docs/plugins/README.md))
 - Message details with media metadata
 - Passkey sign-in and management (Android 14+ with a compatible password manager)
 - Customizable drag-to-reorder side menu (drawer)
@@ -73,7 +74,8 @@ the **moest** client based on [Telegram-X](https://github.com/TGX-Android/Telegr
 
 2. Run `scripts/setup-rust.sh` from the repository root. It installs the Rust version in [`version.properties`](version.properties) and its Android targets, then prints the `rust.dir` entry for `local.properties`. Run it again when `version.rust` changes.
 3. Install the Android toolchain with Android Studio or use `scripts/setup.sh` (in MSYS2 on Windows). The setup script installs the Android SDK and NDK components and prompts for app configuration if `local.properties` is missing. For manual setup, set `sdk.dir` and the `rust.dir` from step 2 in `local.properties`.
-4. Open the project in Android Studio or build a debug APK with `./gradlew :app:assembleLatestDebug`.
+4. Run `scripts/build-lsplant.sh` to build LSPlant from source and publish it into Maven Local. See [docs/plugins/README.md](docs/plugins/README.md) for details.
+5. Open the project in Android Studio or build a debug APK with `./gradlew :app:assembleLatestDebug`.
 
 ### Release configuration
 

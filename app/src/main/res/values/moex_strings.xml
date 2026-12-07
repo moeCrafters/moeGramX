@@ -163,4 +163,17 @@
   <string name="DrawerSettingsLocked">Settings always stays in the side menu</string>
   <string name="ScanQRFullSubtitleLink">Scan the QR code to log in or open a link.</string>
   <string name="url_privacyMoePolicy" translatable="false">https://moe.kirao.cat/privacy</string>
+  <string name="MoexPlugins">Plugins</string>
+  <string name="MoexPluginsInstalled">Installed</string>
+  <string name="MoexPluginsEmpty">No plugins installed.</string>
+  <string name="MoexPluginsActions">Actions</string>
+  <string name="MoexPluginsInstall">Install from file…</string>
+  <string name="MoexPluginsUninstall">Uninstall plugin</string>
+  <string name="MoexPluginsRestartHint">Plugin restarted</string>
+  <string name="MoexPluginsShowError">Plugin error — tap to view</string>
+  <string name="MoexSafeModeShortcut">Safe mode</string>
+  <string name="MoexSafeModeShortcutLong">Launch in safe mode (with plugins disabled)</string>
+  <string name="MoexSafeModeRecovery">Safe mode enabled</string>
+  <string name="MoexSafeModeRecoveryHint">Plugins are disabled — tap to load them</string>
+  <string name="MoexPluginsDisclaimer">Third-party plugins are unofficial and may be unstable or unsafe. Only install plugins from sources you trust.</string>
 </resources>

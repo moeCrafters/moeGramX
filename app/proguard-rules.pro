@@ -90,3 +90,21 @@
 -dontwarn org.openjsse.net.ssl.OpenJSSE
 
 -dontwarn com.google.firebase.analytics.connector.AnalyticsConnector
+
+# === mgx plugin engine ===
+-keep class moe.kirao.mgx.plugins.QuickJS { *; }
+-keep class moe.kirao.mgx.plugins.MgxNative { *; }
+-keep class moe.kirao.mgx.plugins.MgxHooker { *; }
+
+# plugins reflect and hook classes/methods/fields by their source names, so renaming must stay off
+-dontobfuscate
+
+# shrinking strips any member that R8 can't see referenced statically
+-keep class org.thunderdog.challegram.** { *; }
+-keep class moe.kirao.mgx.** { *; }
+-keep class org.drinkless.** { *; }
+-keep class vkryl.** { *; }
+
+# plugins read resource ids by names, so keep them too
+-keep class org.thunderdog.challegram.R$* { *; }
+-keep class moe.kirao.mgx.R$* { *; }
