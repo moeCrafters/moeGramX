@@ -54,6 +54,7 @@ import org.thunderdog.challegram.theme.ColorId;
 import org.thunderdog.challegram.theme.Theme;
 import org.thunderdog.challegram.tool.DrawAlgorithms;
 import org.thunderdog.challegram.tool.Drawables;
+import org.thunderdog.challegram.tool.Icons;
 import org.thunderdog.challegram.tool.Paints;
 import org.thunderdog.challegram.tool.Screen;
 import org.thunderdog.challegram.tool.UI;
@@ -555,6 +556,7 @@ public class FileProgressComponent implements TdlibFilesManager.FileListener, Fa
           runOnUiThreadOptional(c, defaultOpen);
           return true;
         }
+        tdlib.files().addFileToDownloads(file, chatId, messageId, TdlibFilesManager.PRIORITY_USER_REQUEST_DOWNLOAD);
         tdlib.files().downloadFile(file, TdlibFilesManager.PRIORITY_USER_REQUEST_DOWNLOAD, (downloadedFile, error) -> {
           if (error != null) {
             UI.showError(error);
@@ -785,7 +787,7 @@ public class FileProgressComponent implements TdlibFilesManager.FileListener, Fa
     switch (currentState) {
       case TdlibFilesManager.STATE_PAUSED: {
         if (file != null) {
-          tdlib.files().downloadFile(file);
+          tdlib.files().downloadMessageFile(file, chatId, messageId, TdlibFilesManager.PRIORITY_USER_REQUEST_DOWNLOAD);
           return true;
         }
         break;
@@ -798,7 +800,7 @@ public class FileProgressComponent implements TdlibFilesManager.FileListener, Fa
           if (file.remote.isUploadingActive || isSendingMessage) {
             tdlib.deleteMessagesIfOk(chatId, new long[] {messageId}, true);
           } else {
-            tdlib.files().cancelDownloadOrUploadFile(file.id, false, true);
+            tdlib.files().cancelDownloadOrUploadFile(file, false, true);
           }
           return true;
         }
@@ -1537,7 +1539,15 @@ public class FileProgressComponent implements TdlibFilesManager.FileListener, Fa
             drawable = view.getSparseDrawable(currentBitmapRes, 0);
           }
 
-          Drawables.draw(c, drawable, cx - drawable.getMinimumWidth() / 2f, cy - drawable.getMinimumHeight() / 2f, bitmapPaint);
+          Icons.drawBitmapOrVector(
+            c,
+            currentBitmapRes,
+            drawable,
+            needRestore,
+            cx - drawable.getMinimumWidth() / 2f,
+            cy - drawable.getMinimumHeight() / 2f,
+            bitmapPaint
+          );
         }
 
         if (bitmapAlpha != 1f) {
@@ -1595,12 +1605,12 @@ public class FileProgressComponent implements TdlibFilesManager.FileListener, Fa
   }
 
   public boolean downloadAutomatically (@Nullable TdApi.ChatType chatType) {
-    return file != null && tdlib.files().downloadAutomatically(file, chatType, fileType, currentState == TdlibFilesManager.STATE_PAUSED);
+    return file != null && tdlib.files().downloadAutomatically(file, chatType, fileType, currentState == TdlibFilesManager.STATE_PAUSED, chatId, messageId);
   }
 
   public void pauseDownload (boolean weak) {
     if (file != null && currentState == TdlibFilesManager.STATE_IN_PROGRESS) {
-      tdlib.files().cancelDownloadOrUploadFile(file.id, weak, false);
+      tdlib.files().cancelDownloadOrUploadFile(file, weak, false);
     }
   }
 

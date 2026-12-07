@@ -39,6 +39,7 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.AnyThread;
+import androidx.annotation.ChecksSdkIntAtLeast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
@@ -129,12 +130,14 @@ public class CameraController extends ViewController<Void> implements CameraDele
   private boolean qrCodeConfirmed;
   private int qrSubtitleRes;
   private boolean qrModeDebug;
+  private boolean qrAcceptLinks;
   private @AvatarPickerMode int avatarPickerMode = AvatarPickerMode.NONE;
 
-  public void setQrListener (@Nullable QrCodeListener qrCodeListener, @StringRes int subtitleRes, boolean qrModeDebug) {
+  public void setQrListener (@Nullable QrCodeListener qrCodeListener, @StringRes int subtitleRes, boolean qrModeDebug, boolean qrAcceptLinks) {
     this.qrCodeListener = qrCodeListener;
     this.qrSubtitleRes = subtitleRes;
     this.qrModeDebug = qrModeDebug;
+    this.qrAcceptLinks = qrAcceptLinks;
     if (this.cameraMode == MODE_QR && rootLayout != null) {
       rootLayout.setQrModeSubtitle(subtitleRes);
       rootLayout.setQrMode(true, qrModeDebug);
@@ -257,10 +260,10 @@ public class CameraController extends ViewController<Void> implements CameraDele
     contentShadow.setSimpleBottomTransparentShadow(true);
     rootLayout.addView(contentShadow);
 
-    if (needLegacy()) {
-      manager = new CameraManagerLegacy(context, this);
-    } else {
+    if (needCameraX()) {
       manager = new CameraManagerX(context, this);
+    } else {
+      manager = new CameraManagerLegacy(context, this);
     }
 
     contentView.addView(manager.getView());
@@ -292,6 +295,11 @@ public class CameraController extends ViewController<Void> implements CameraDele
     return type == Settings.CAMERA_TYPE_SYSTEM ? Settings.CAMERA_TYPE_DEFAULT == Settings.CAMERA_TYPE_LEGACY : type == Settings.CAMERA_TYPE_LEGACY;
   }
 
+  @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.LOLLIPOP)
+  private boolean needCameraX () {
+    return !needLegacy();
+  }
+
   private void setForceLegacy (boolean forceLegacy) {
     if (this.forceLegacy != forceLegacy) {
       this.forceLegacy = forceLegacy;
@@ -309,10 +317,10 @@ public class CameraController extends ViewController<Void> implements CameraDele
         manager.destroy();
         manager = null;
       }
-      if (needLegacy()) {
-        manager = new CameraManagerLegacy(context, this);
-      } else {
+      if (needCameraX()) {
         manager = new CameraManagerX(context, this);
+      } else {
+        manager = new CameraManagerLegacy(context, this);
       }
       contentView.addView(manager.getView(), contentView.getChildCount() - 1);
     }
@@ -1468,9 +1476,20 @@ public class CameraController extends ViewController<Void> implements CameraDele
     return m != null && m.isSecretChat();
   }
 
-  private boolean onSendMedia (ImageGalleryFile file, TdApi.MessageSendOptions options, boolean disableMarkdown, boolean asFiles, boolean showCaptionAboveMedia, boolean hasSpoiler) {
+  private boolean onSendMedia (
+    View view,
+    ImageGalleryFile file,
+    TdApi.MessageSendOptions options,
+    boolean disableMarkdown,
+    boolean asFiles,
+    boolean showCaptionAboveMedia,
+    boolean hasSpoiler
+  ) {
     MessagesController m = findOutputController();
     if (m != null) {
+      if (m.showSendAsFileRestriction(view, file, asFiles)) {
+        return false;
+      }
       context.forceCloseCamera();
       return m.sendPhotosAndVideosCompressed(new ImageGalleryFile[] {file}, false, options, disableMarkdown, asFiles, showCaptionAboveMedia, hasSpoiler);
     }
@@ -1545,7 +1564,15 @@ public class CameraController extends ViewController<Void> implements CameraDele
         @Override
         public boolean sendSelectedItems (View view, ArrayList<ImageFile> images, TdApi.MessageSendOptions options, boolean disableMarkdown, boolean asFiles, boolean showCaptionAboveMedia, boolean hasSpoiler) {
           ImageGalleryFile galleryFile = (ImageGalleryFile) images.get(0);
-          return onSendMedia(galleryFile, options, disableMarkdown, asFiles, showCaptionAboveMedia, hasSpoiler);
+          return onSendMedia(
+            view,
+            galleryFile,
+            options,
+            disableMarkdown,
+            asFiles,
+            showCaptionAboveMedia,
+            hasSpoiler
+          );
         }
       }, stack, m != null && m.areScheduledOnly()).setAvatarPickerMode(avatarPickerMode);
       if (m != null) {
@@ -1591,7 +1618,7 @@ public class CameraController extends ViewController<Void> implements CameraDele
 
   @Override
   public void onQrCodeFound (String qrCodeData, @Nullable RectF boundingBox, int height, int width, int rotation, boolean isLegacyZxing) {
-    if (qrCodeListener != null && !qrCodeData.isEmpty() && (qrCodeData.startsWith("tg://") || qrCodeData.startsWith(context.currentTdlib().tMeUrl())) && !qrCodeConfirmed) {
+    if (qrCodeListener != null && !qrCodeData.isEmpty() && (qrCodeData.startsWith("tg://") || qrCodeData.startsWith(context.currentTdlib().tMeUrl()) || (qrAcceptLinks && Strings.isValidLink(qrCodeData))) && !qrCodeConfirmed) {
       savedQrCodeData = qrCodeData;
       rootLayout.setQrCorner(boundingBox, height, width, rotation, isLegacyZxing);
     }

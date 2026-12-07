@@ -101,6 +101,18 @@ public abstract class RecyclerViewController<T> extends TelegramViewController<T
     }
   }
 
+  protected void applySavedRecyclerPosition (int removedAtStart) {
+    if (savedRecyclerPosition != RecyclerView.NO_POSITION) {
+      if (savedRecyclerPosition >= removedAtStart) {
+        savedRecyclerPosition -= removedAtStart;
+      } else {
+        savedRecyclerPosition = 0;
+        savedRecyclerPositionOffset = 0;
+      }
+    }
+    applySavedRecyclerPosition();
+  }
+
   @Override
   public boolean supportsBottomInset () {
     return true;
@@ -286,6 +298,17 @@ public abstract class RecyclerViewController<T> extends TelegramViewController<T
 
   protected int findLastVisiblePosition () {
     return ((LinearLayoutManager) recyclerView.getLayoutManager()).findLastVisibleItemPosition();
+  }
+
+  protected void scrollToAndHighlight (int position) {
+    ((LinearLayoutManager) recyclerView.getLayoutManager()).scrollToPositionWithOffset(position, Screen.dp(8f));
+    recyclerView.postDelayed(() -> {
+      RecyclerView.ViewHolder holder = recyclerView.findViewHolderForAdapterPosition(position);
+      if (holder != null) {
+        holder.itemView.setPressed(true);
+        holder.itemView.postDelayed(() -> holder.itemView.setPressed(false), 440);
+      }
+    }, 300);
   }
 
   protected int getViewTop (int position) {

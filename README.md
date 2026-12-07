@@ -1,8 +1,8 @@
 <div align="center">
 <a href="https://moegramx.t.me/">
         <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="https://files.kiri.su/moeGramX_dark.svg">
-          <img src="https://files.kiri.su/moeGramX.svg">
+          <source media="(prefers-color-scheme: dark)" srcset="https://files.kirao.cat/moeGramX_dark.svg">
+          <img src="https://files.kirao.cat/moeGramX.svg" alt="moeGramX">
         </picture>
     </a>
 
@@ -17,63 +17,131 @@ the **moest** client based on [Telegram-X](https://github.com/TGX-Android/Telegr
 [![Updates](https://img.shields.io/badge/Release-%40moe__chat-blue?style=flat-square&logo=telegram&label=Discussion)](https://t.me/moe_log)
 </div>
 
-## Features
+## moeGramX features
 
-- Message details
-- Ability to replace mobile number<sup>(with username/userid/hidden label)</sub></sup>
-- Hide reactions
-- Hide new messages counter<sup><sup>(in the drawer burger)</sup></sup>
-- Sent photos with high resolution <sup>(800px/1280px/2560px)</sup>
-- Blur drawer background
-- Square avatars
-- Message panel buttons hiding
-- Remember message options <sup>(copy/silent/sound)
-- Do not send **choosing** sticker status<sup>typing status will be sent instead</sup>
-- Copy photo or document<sup><sup>(with photo)</sup></sup> option
-- Plugin engine — QuickJS-based plugins with ART method hooking (see [docs/plugins/README.md](docs/plugins/README.md))
-- and a bit more...
+- Profile channels, linked music, and private contact notes
+- QuickJS-based plugin engine (see [docs/plugins/README.md](docs/plugins/README.md))
+- Message details with media metadata
+- Passkey sign-in and management (Android 14+ with a compatible password manager)
+- Customizable drag-to-reorder side menu (drawer)
+- Download manager with header indicator
+- Optional background connection for when push notifications are unreliable
+- Sticker size, shape, and timestamp settings
+- Proxy previews with latency and automatic bypass while a system VPN is active
+- Bot token sign-in
+- Media thumbnails in the chat list
+- Configurable channel bottom bar and composer buttons
+- Photo resolution settings and editing pasted photos before sending
+- Extended swipe shortcuts for editing and quick forwarding
+- Remembered send options and silent sending by default
+- And a bunch of various fixes, QOL improvements 
+
 ---
-## Installation
+## Build instructions
 
 ### Prerequisites
 
-* At least **5,34GB** of free disk space: **487,10MB** for source codes and around **4,85GB** for files generated after building all variants
-* **4GB** of RAM
-* **macOS** or **Linux**-based operating system. **Windows** platform is supported by using [MSYS](https://www.msys2.org/) (e.g., [Git Bash](https://gitforwindows.org/)).
+- Git with Git LFS. Clone with Git so Gradle can read the repository metadata.
+- JDK 25, either standalone or configured as the Gradle JDK in [Android Studio](https://developer.android.com/studio/).
+- At least 8 GB of RAM. Allow roughly 8 GB for a shallow checkout and several times that for build outputs.
+- [rustup](https://rustup.rs) to install the pinned Rust toolchain for tlottie.
 
 #### macOS
 
-* [Homebrew](https://brew.sh)
-* git with LFS, wget and sed: `$ brew install git git-lfs wget gsed && git lfs install`
+- Install [Homebrew](https://brew.sh), then run `brew install git git-lfs openjdk@25` and `git lfs install`.
 
-#### Linux
+#### Ubuntu
 
-* git with LFS: Install with your package manager, e.g. `# apt install git git-lfs` for any Debian-based distribution
-* Run `$ git lfs install` for the current user, if you didn't have `git-lfs` previously installed
+- Run `sudo apt install git git-lfs openjdk-25-jdk rustup gcc`, then `git lfs install`. If your Ubuntu release does not provide JDK 25 or rustup, install them separately.
+- Select JDK 25 for Gradle if you have multiple JDKs installed. GCC is used by Rust build scripts and the Opus weights generator.
 
 #### Windows
 
-* **moeGramX** does not provide official build instructions for Windows platform. It is recommended to rely on Linux distributions via [WSL](https://learn.microsoft.com/en-us/windows/wsl/install) instead.
+- Use the [MSYS2](https://www.msys2.org/#installation) UCRT64 shell. Update it with `pacman -Syu`, then run `pacman -S --needed git mingw-w64-ucrt-x86_64-git-lfs mingw-w64-ucrt-x86_64-gcc perl make diffutils`.
+- Run `git lfs install` and `git config --global core.longpaths true` before cloning.
+- Install JDK 25 and rustup. Set `msys2.dir` to the MSYS2 installation path in `local.properties`. Use forward slashes in Windows paths in that file.
 
-## Build
+### Building
 
--  **moeGramX** can be built with **Android Studio** <a href="#"><img src="https://i.imgur.com/cPvvFDP.png" align="center" width="20" height="23"/></a> or from the command line with **Gradle**:
-1. `$ git clone --recursive --depth=1 --shallow-submodules https://github.com/moeCrafters/moeGramX mgx` — clone **moeGramX** with submodules
-2. In case you forgot the `--recursive` flag, `cd` into `mgx` directory and: `$ git submodule init && git submodule update --init --recursive --depth=1`
-3. Create `keystore.properties` file outside of source tree with the following properties:<br/>`keystore.file`: absolute path to the keystore file<br/>`keystore.password`: password for the keystore<br/>`key.alias`: key alias that will be used to sign the app<br/>`key.password`: key password.<br/>**Warning**: keep this file safe and make sure nobody, except you, has access to it. For production builds one could use a separate user with home folder encryption to avoid harm from physical theft
-4. `$ cd mgx`
-5. Run `$ scripts/./setup.sh` and follow up the instructions
-6. If you plan to use GCM push messages, [setup Firebase](https://firebase.google.com/docs/android/setup) and replace `google-services.json` with the one that's suitable for the `app.id` you need
-7. Run `$ scripts/build-lsplant.sh` to build LSPlant from source and publish it into Maven Local. See [docs/plugins/README.md](docs/plugins/README.md) for details.
-8. Now you can open the project using **[Android Studio](https://developer.android.com/studio/)** <a href="#"><img src="https://i.imgur.com/cPvvFDP.png" align="center" width="20" height="23"/></a> or build manually from the command line: `./gradlew assembleUniversalRelease`.
+1. Clone the fork and enter its working directory.
 
-#### Available flavors <img src="https://developer.android.com/static/images/logos/android.svg" align="center" width="20" height="20"/>
+   ```sh
+   git clone --recursive --depth=1 --shallow-submodules https://github.com/moeCrafters/moeGramX.git mgx
+   cd mgx
+   ```
 
-* `arm64`: **arm64-v8a** build with `minSdkVersion` set to `21` (**Lollipop**)
-* `arm32`: **armeabi-v7a** build
-* `x64`: **x86_64** build with `minSdkVersion` set to `21` (**Lollipop**)
-* `x86`: **x86** build
-* `universal`: universal build that includes native bundles for all platforms.
+   If you already cloned without submodules, run `git submodule init && git submodule update --init --recursive --depth=1` from the repository root.
+
+2. Run `scripts/setup-rust.sh` from the repository root. It installs the Rust version in [`version.properties`](version.properties) and its Android targets, then prints the `rust.dir` entry for `local.properties`. Run it again when `version.rust` changes.
+3. Install the Android toolchain with Android Studio or use `scripts/setup.sh` (in MSYS2 on Windows). The setup script installs the Android SDK and NDK components and prompts for app configuration if `local.properties` is missing. For manual setup, set `sdk.dir` and the `rust.dir` from step 2 in `local.properties`.
+4. Run `scripts/build-lsplant.sh` to build LSPlant from source and publish it into Maven Local. See [docs/plugins/README.md](docs/plugins/README.md) for details.
+5. Open the project in Android Studio or build a debug APK with `./gradlew :app:assembleLatestDebug`.
+
+### Release configuration
+
+1. [Obtain Telegram API credentials](https://core.telegram.org/api/obtaining_api_id) and set `telegram.api_id` and `telegram.api_hash` in `local.properties`. Set `app.id` to your package name.
+2. Create a signing properties file outside the repository. Set its absolute path as `keystore.file` in `local.properties`.
+
+   ```properties
+   keystore.file=/absolute/path/to/your.keystore
+   keystore.password=YOUR_KEYSTORE_PASSWORD
+   key.alias=YOUR_KEY_ALIAS
+   key.password=YOUR_KEY_PASSWORD
+   ```
+
+3. For Firebase push notifications, [register your Android app with Firebase](https://firebase.google.com/docs/android/setup) and point `google_services.file` in `local.properties` to the downloaded `google-services.json` for your `app.id`.
+4. Build a release APK with `./gradlew :app:assembleLatestRelease`. Use the SDK flavor that matches your target Android version.
+
+### SDK flavors and ABIs
+
+The Gradle flavor selects the Android version range. `latest` is the default.
+
+| Flavor | Android API levels |
+| --- | --- |
+| `legacy` | 16–20 |
+| `lollipop` | 21–22 |
+| `marshmallow` | 23 |
+| `nop` | 24–28 |
+| `qrs` | 29–32 |
+| `latest` | 33 and newer |
+
+Use `-Pabi` to limit the build to one or more architectures. Pass comma-separated values from `arm64`, `arm32`, `x64` and `x86`. By default, Gradle selects all ABIs supported by the configured NDK.
+
+### Build and maintenance commands
+
+<details>
+<summary>Gradle command reference</summary>
+
+Check the submodule and Git LFS setup.
+
+```sh
+./gradlew :app:validateGitSetup
+```
+
+Build and install an ARM64 debug APK on a connected Android 13 or newer device.
+
+```sh
+./gradlew :app:installLatestDebug -Pabi=arm64
+```
+
+Build for Android 4.x with the legacy NDK.
+
+```sh
+./gradlew :app:assembleLegacyDebug -PuseLegacyNdk=true -Pabi=arm32
+```
+
+Build libvpx, FFmpeg and tlottie for the selected NDK and ABIs. Pass `-PuseLegacyNdk=true` to build these dependencies for `legacy`.
+
+```sh
+./gradlew :app:buildLibvpx
+./gradlew :app:buildFfmpeg
+./gradlew :app:buildTlottie
+```
+
+ARM64 tlottie builds use [drawing profiles](app/jni/tlottie), with a separate profile for flavors with branch protection. A tlottie or Rust update can make the current profile incompatible and cause a build warning.
+
+</details>
+
 ---
 
 ## Contributing
@@ -83,20 +151,21 @@ This is a thing you can do without any special skills!
 Here are a few things you can do:
 
 - [Test and report issues](https://github.com/moeCrafters/moeGramX/issues/new/choose)
+- Before opening a pull request, read the [contributor guide](docs/GUIDE.md), [code style](docs/CODE_STYLE.md) and [pull request template](docs/PULL_REQUEST_TEMPLATE.md).
 - [Translate the moegram strings into your language](https://crowdin.com/project/moex) -
   **moeGramX** is a fork of **Telegram-X** and most of the localizations follow the translations of **Telegram-X**, check it out [here](https://translations.telegram.org/en/android_x/). As for specialized strings for **moeGramX**, we use **Crowdin** to translate client.
 ---
 
 ## Third-party dependencies
 
-List of third-party components used in **moeGramX** can be found [here](/docs/THIRDPARTY.md). Additionally, you can check the specific commit of the third-party component used, for example, [here](/app/jni/thirdparty) and [here](/thirdparty).
+See the [third-party dependency list](docs/THIRDPARTY.md) and the component revisions in [`thirdparty/`](thirdparty).
 
 ---
 
 ## License
 
-`moeGramX` is licensed under the terms of the GNU General Public License v3.0.
+`moeGramX` is licensed under the [GNU General Public License v3.0](LICENSE).
 
 License of components and third-party dependencies it relies on might differ, check `LICENSE` file in the corresponding folder.
 
-[![License: GPLv3](https://img.shields.io/badge/License-GPL%20v3-red.svg?style=for-the-badge&color=E87777)](https://github.com/moeCrafters/moeGramX/blob/main/LICENSE)
+[![License: GPLv3](https://img.shields.io/badge/License-GPL%20v3-red.svg?style=for-the-badge&color=E87777)](LICENSE)

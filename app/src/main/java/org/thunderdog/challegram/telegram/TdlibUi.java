@@ -118,6 +118,7 @@ import org.thunderdog.challegram.ui.ProfileController;
 import org.thunderdog.challegram.ui.RequestController;
 import org.thunderdog.challegram.ui.SettingHolder;
 import org.thunderdog.challegram.ui.Settings2FAController;
+import org.thunderdog.challegram.ui.SettingsCacheController;
 import org.thunderdog.challegram.ui.SettingsController;
 import org.thunderdog.challegram.ui.SettingsDataController;
 import org.thunderdog.challegram.ui.SettingsFoldersController;
@@ -337,18 +338,30 @@ public class TdlibUi extends Handler {
 
     final String name = tdlib.senderName(senderId, true);
     final CharSequence text = Lang.pluralBold(R.string.QDeleteXMessagesFromY, deletingMessages.length, name);
+    final int banString = senderId.getConstructor() == TdApi.MessageSenderUser.CONSTRUCTOR ?
+      R.string.RestrictUser :
+      tdlib.isChannel(Td.getSenderId(senderId)) ? R.string.BanChannel : R.string.BanChat;
 
     SettingsWrap wrap = context.showSettings(new SettingsWrapBuilder(R.id.btn_deleteSupergroupMessages).setHeaderItem(
       new ListItem(ListItem.TYPE_INFO, R.id.text_title, 0, text, false)).setRawItems(
       new ListItem[] {
-        new ListItem(ListItem.TYPE_CHECKBOX_OPTION, R.id.btn_banMember, 0, senderId.getConstructor() == TdApi.MessageSenderUser.CONSTRUCTOR ? R.string.RestrictUser : tdlib.isChannel(((TdApi.MessageSenderChat) senderId).chatId) ? R.string.BanChannel : R.string.BanChat, false),
+        new ListItem(ListItem.TYPE_CHECKBOX_OPTION, R.id.btn_banMember, 0, banString, false),
         new ListItem(ListItem.TYPE_CHECKBOX_OPTION, R.id.btn_reportSpam, 0, R.string.ReportSpam, false),
         new ListItem(ListItem.TYPE_CHECKBOX_OPTION, R.id.btn_deleteAll, 0, Lang.getStringBold(R.string.DeleteAllFrom, name), false)
+      }).setOnSettingItemClick((view, settingsId, item, doneButton, adapter, window) -> {
+        boolean blockForever = adapter.getCheckIntResults().get(R.id.btn_reportSpam) != 0 &&
+          adapter.getCheckIntResults().get(R.id.btn_deleteAll) != 0;
+        int banIndex = adapter.indexOfViewById(R.id.btn_banMember);
+        int banLabel = blockForever ? R.string.BlockForever : banString;
+        if (banIndex != -1 && adapter.getItem(banIndex).setStringIfChanged(banLabel)) {
+          adapter.updateValuedSettingByPosition(banIndex);
+        }
       }).setIntDelegate((id, result) -> {
         if (id == R.id.btn_deleteSupergroupMessages) {
           boolean banUser = result.get(R.id.btn_banMember) != 0;
           boolean reportSpam = result.get(R.id.btn_reportSpam) != 0;
           boolean deleteAll = result.get(R.id.btn_deleteAll) != 0;
+          boolean blockForever = reportSpam && deleteAll;
 
           final long[] messageIds = TdExt.toMessageIdsMap(deletingMessages).valueAt(0);
 
@@ -356,6 +369,19 @@ public class TdlibUi extends Handler {
             tdlib.send(new TdApi.GetChatMember(chatId, senderId), (member, error) -> {
               if (error != null) {
                 UI.showError(error);
+              } else if (blockForever) {
+                TdApi.ChatMemberStatus bannedForever = new TdApi.ChatMemberStatusBanned();
+                tdlib.setChatMemberStatus(
+                  chatId,
+                  senderId,
+                  bannedForever,
+                  member.status,
+                  (isBanned, banError, failedToAddMember) -> {
+                    if (banError != null) {
+                      UI.showError(banError);
+                    }
+                  }
+                );
               } else {
                 context.runOnUiThreadOptional(() -> {
                   TdApi.ChatMemberStatus myStatus = tdlib.chatStatus(chatId);
@@ -1243,7 +1269,7 @@ public class TdlibUi extends Handler {
 
       boolean canEdit;
 
-      if (tdlib.isSelfUserId(user.id)) {
+      if (tdlib.isSelfUserId(user.id) && !tdlib.isBotAccount()) {
         if (!Td.hasUsername(user)) {
           context.navigationController().navigateTo(new EditUsernameController(context.context(), context.tdlib()));
           return true;
@@ -1547,6 +1573,17 @@ public class TdlibUi extends Handler {
     c.show();
   }
 
+  public void shareQuote (TdlibDelegate context, String text) {
+    shareQuote(context, text, 0);
+  }
+
+  public void shareQuote (TdlibDelegate context, String text, int quoteStart) {
+    TdApi.FormattedText quote = TD.toExpandableQuoteWithCode(text, quoteStart);
+    ShareController c = new ShareController(context.context(), context.tdlib());
+    c.setArguments(new ShareController.Args(quote).setExport(TD.toCopyText(quote)));
+    c.show();
+  }
+
   // Picker users
 
   private void addToGroup (final TdlibDelegate context, long userId) {
@@ -1748,6 +1785,7 @@ public class TdlibUi extends Handler {
   private static final int CHAT_OPTION_SCHEDULED_MESSAGES = 1 << 6;
   private static final int CHAT_OPTION_OPEN_PROFILE_IF_DUPLICATE = 1 << 7;
   private static final int CHAT_OPTION_OPEN_DIRECT_MESSAGES_CHAT = 1 << 8;
+  private static final int CHAT_OPTION_START_CALL = 1 << 9;
 
   public static class ChatOpenParameters {
     public int options;
@@ -1897,6 +1935,11 @@ public class TdlibUi extends Handler {
 
     public ChatOpenParameters openDirectMessagesChat () {
       this.options |= CHAT_OPTION_OPEN_DIRECT_MESSAGES_CHAT;
+      return this;
+    }
+
+    public ChatOpenParameters startCall () {
+      this.options |= CHAT_OPTION_START_CALL;
       return this;
     }
 
@@ -2290,6 +2333,7 @@ public class TdlibUi extends Handler {
       .referrer(referrer)
       .voiceChatInvitation(voiceChatInvitation)
       .fillDraft(forceDraft)
+      .startCall(BitwiseUtils.hasFlag(options, CHAT_OPTION_START_CALL))
     );
 
     View view = controller.getValue();
@@ -2908,12 +2952,9 @@ public class TdlibUi extends Handler {
         case TdApi.LoginUrlInfoOpen.CONSTRUCTOR: {
           TdApi.LoginUrlInfoOpen open = (TdApi.LoginUrlInfoOpen) loginUrlInfo;
           if (options != null) {
-            if (open.skipConfirmation) {
-              options.disableOpenPrompt();
-            }
             options.displayUrl(originalUrl);
           }
-          openUrlImpl(context, open.url, options, after);
+          openUrlImpl(context, open.url, options, open.skipConfirmation, after);
           break;
         }
         case TdApi.LoginUrlInfoRequestConfirmation.CONSTRUCTOR: {
@@ -3001,14 +3042,27 @@ public class TdlibUi extends Handler {
   }
 
   private void openUrlImpl (final TdlibDelegate context, final String url, @Nullable UrlOpenParameters options, @Nullable RunnableBool after) {
+    openUrlImpl(context, url, options, false, after);
+  }
+
+  private void openUrlImpl (
+    final TdlibDelegate context,
+    final String url,
+    @Nullable UrlOpenParameters options,
+    boolean skipOpenPrompt,
+    @Nullable RunnableBool after
+  ) {
     if (!UI.inUiThread()) {
-      tdlib.ui().post(() -> openUrlImpl(context, url, options, after));
+      tdlib.ui().post(() -> openUrlImpl(context, url, options, skipOpenPrompt, after));
       return;
     }
 
     Uri uri = Strings.wrapHttps(url);
 
-    if (options != null && options.requireOpenPrompt && (uri == null || !tdlib.isTrustedHost(url, true))) {
+    if (
+      options != null && options.requireOpenPrompt && !skipOpenPrompt &&
+      (uri == null || StringUtils.isEmpty(uri.getHost()) || !tdlib.isTrustedHost(url, true))
+    ) {
       ViewController<?> c = context instanceof ViewController<?> ? (ViewController<?>) context : context.context().navigation().getCurrentStackItem();
       if (c != null && !c.isDestroyed()) {
         AlertDialog.Builder b = new AlertDialog.Builder(context.context(), Theme.dialogTheme());
@@ -3042,7 +3096,8 @@ public class TdlibUi extends Handler {
       return;
     }
 
-    final boolean isFromSecretChat = options != null && options.sourceMessage != null && ChatId.isSecret(options.sourceMessage.getChatId());
+    final boolean isFromSecretChat = options != null && options.messageId != null &&
+      ChatId.isSecret(options.messageId.getChatId());
 
     final int instantViewMode;
     final int embedViewMode;
@@ -3135,7 +3190,15 @@ public class TdlibUi extends Handler {
             } catch (Throwable t) {
               Log.e("Unable to open instantView, url:%s", t, url);
               UI.showToast(R.string.InstantViewUnsupported, Toast.LENGTH_SHORT);
-              UI.openUrl(externalUrl);
+              if (
+                options != null && !externalUrl.equals(url) &&
+                !externalUrl.equals(options.originalUrl)
+              ) {
+                UrlOpenParameters fallback = new UrlOpenParameters(options).disableInstantView();
+                openUrl(context, externalUrl, fallback, after);
+              } else {
+                UI.openUrl(externalUrl);
+              }
             }
           }
         });
@@ -3598,7 +3661,7 @@ public class TdlibUi extends Handler {
       }
       case TdApi.InternalLinkTypeProxy.CONSTRUCTOR: {
         TdApi.Proxy proxy = ((TdApi.InternalLinkTypeProxy) linkType).proxy;
-        if (proxy != null) {
+        if (isSupportedProxy(proxy)) {
           openProxyAlert(context, proxy);
         } else {
           showLinkTooltip(tdlib, R.drawable.baseline_warning_24, Lang.getString(R.string.ProxyLinkUnsupported), openParameters);
@@ -4042,7 +4105,14 @@ public class TdlibUi extends Handler {
               break;
             }
             case TdApi.SettingsSectionDataAndStorage.CONSTRUCTOR: {
-              result = new SettingsDataController(context.context(), context.tdlib());
+              // region @MadeByLLM("gpt-6", id = "storage-usage-settings-link")
+              String subsection = ((TdApi.SettingsSectionDataAndStorage) section).subsection;
+              if (subsection != null && (subsection.equals("storage") || subsection.startsWith("storage/"))) {
+                result = new SettingsCacheController(context.context(), context.tdlib());
+              } else {
+                result = new SettingsDataController(context.context(), context.tdlib());
+              }
+              // endregion
               break;
             }
             case TdApi.SettingsSectionQrCode.CONSTRUCTOR:
@@ -4128,6 +4198,7 @@ public class TdlibUi extends Handler {
       case TdApi.InternalLinkTypePremiumFeaturesPage.CONSTRUCTOR:
       case TdApi.InternalLinkTypePremiumGiftPurchase.CONSTRUCTOR:
       case TdApi.InternalLinkTypeRequestManagedBot.CONSTRUCTOR:
+      case TdApi.InternalLinkTypeBotInvite.CONSTRUCTOR:
       case TdApi.InternalLinkTypeSavedMessages.CONSTRUCTOR:
       case TdApi.InternalLinkTypeSearch.CONSTRUCTOR:
       case TdApi.InternalLinkTypeStarPurchase.CONSTRUCTOR:
@@ -4253,7 +4324,7 @@ public class TdlibUi extends Handler {
         return; // async
       }
       default: {
-        Td.assertInternalLinkType_c232a5d5();
+        Td.assertInternalLinkType_166bd314();
         throw Td.unsupported(linkType);
       }
     }
@@ -4277,7 +4348,7 @@ public class TdlibUi extends Handler {
   }
 
   public void openPrivacyPolicy (TdlibDelegate context) {
-    tdlib.ui().openUrl(context, Lang.getStringSecure(R.string.url_privacyPolicy), new TdlibUi.UrlOpenParameters().forceInstantView());
+    tdlib.ui().openUrl(context, Lang.getStringSecure(R.string.url_privacyMoePolicy), new TdlibUi.UrlOpenParameters().forceInstantView());
   }
 
   public void editLoginEmail (ViewController<?> context) {
@@ -4346,9 +4417,14 @@ public class TdlibUi extends Handler {
     });
   }
 
+  private static boolean isSupportedProxy (@Nullable TdApi.Proxy proxy) {
+    // Web proxies need a relay page in a hidden web view, which the app doesn't have
+    return proxy != null && proxy.type.getConstructor() != TdApi.ProxyTypeWeb.CONSTRUCTOR;
+  }
+
   public void openProxyAlert (TdlibDelegate context, @Nullable TdApi.Proxy proxy) {
     ViewController<?> c = context.context().navigation().getCurrentStackItem();
-    if (c == null || proxy == null) return;
+    if (c == null || !isSupportedProxy(proxy)) return;
 
     String server = proxy.server;
     int port = proxy.port;
@@ -4595,6 +4671,16 @@ public class TdlibUi extends Handler {
     c.setArguments(args);
     context.context().navigation().navigateTo(c);
     return true;
+  }
+
+  // Calls
+
+  public void openCallSettings (ViewController<?> context) {
+    SettingsNotificationController c = new SettingsNotificationController(context.context(), tdlib);
+    c.setArguments(new SettingsNotificationController.Args(
+      SettingsNotificationController.Section.CALLS, 0
+    ));
+    context.navigateTo(c);
   }
 
   // Proxy

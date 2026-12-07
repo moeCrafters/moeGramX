@@ -18,6 +18,7 @@ import android.Manifest;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
+import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.app.UiModeManager;
 import android.content.BroadcastReceiver;
@@ -105,6 +106,7 @@ import org.thunderdog.challegram.navigation.ViewController;
 import org.thunderdog.challegram.player.RecordAudioVideoController;
 import org.thunderdog.challegram.player.RoundVideoController;
 import org.thunderdog.challegram.player.TGPlayerController;
+import org.thunderdog.challegram.service.TGCallService;
 import org.thunderdog.challegram.telegram.TGLegacyManager;
 import org.thunderdog.challegram.telegram.Tdlib;
 import org.thunderdog.challegram.telegram.TdlibManager;
@@ -233,6 +235,8 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
           return new ClickBait(0, true);
         case Tdlib.ResolvableProblem.NOTIFICATIONS:
           return new ClickBait(R.drawable.baseline_notification_important_14, true);
+        case Tdlib.ResolvableProblem.CALLS:
+          return new ClickBait(R.drawable.baseline_call_alert_14, true);
         case Tdlib.ResolvableProblem.CHECK_PASSWORD:
           return new ClickBait(R.drawable.baseline_gpp_maybe_14, true);
         case Tdlib.ResolvableProblem.CHECK_PHONE_NUMBER:
@@ -387,6 +391,9 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
   }
 
   private void runEmulatorChecksImpl (boolean force, @Nullable RunnableData<Settings.EmulatorDetectionResult> after) {
+    if (tdlib == null) {
+      return;
+    }
     if (ranEmulatorChecks) {
       addEmulatorChecksCallback(after);
       return;
@@ -482,6 +489,7 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
 
     UI.clearActivity(this);
     updateWindowContextTheme();
+    updateTaskDescriptionColor();
     if (Config.USE_CUSTOM_NAVIGATION_COLOR) {
       this.isWindowLight = !Theme.isDark();
     }
@@ -698,6 +706,7 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
       Log.e("Cannot show dialog", t);
       return null;
     }
+    dialog.setOnKeyListener((d, keyCode, event) -> silenceRingingByVolumeKey(event));
     View view = dialog.findViewById(android.R.id.message);
     if (view != null) {
       if (dialogMessages == null) {
@@ -805,11 +814,41 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
   }
 
   private boolean backKeyDownReceived;
+  private int silencingVolumeKey = KeyEvent.KEYCODE_UNKNOWN;
+
+  public boolean silenceRingingByVolumeKey (KeyEvent event) {
+    int keyCode = event.getKeyCode();
+    if (keyCode != KeyEvent.KEYCODE_VOLUME_DOWN && keyCode != KeyEvent.KEYCODE_VOLUME_UP &&
+      keyCode != KeyEvent.KEYCODE_VOLUME_MUTE) {
+      return false;
+    }
+    if (event.getAction() == KeyEvent.ACTION_UP) {
+      boolean isSilencing = silencingVolumeKey == keyCode;
+      if (isSilencing) {
+        silencingVolumeKey = KeyEvent.KEYCODE_UNKNOWN;
+      }
+      return isSilencing;
+    }
+    if (event.getAction() != KeyEvent.ACTION_DOWN) {
+      return false;
+    }
+    if (silencingVolumeKey == keyCode && event.getRepeatCount() > 0) {
+      return true;
+    }
+    TGCallService service = TGCallService.currentInstance();
+    boolean isSilenced = service != null && service.silenceAppRinging();
+    // A window that took the key down may be gone before its key up
+    silencingVolumeKey = isSilenced ? keyCode : KeyEvent.KEYCODE_UNKNOWN;
+    return isSilenced;
+  }
 
   @Override
   public final boolean onKeyDown (int keyCode, KeyEvent event) {
     if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_DOWN) {
       backKeyDownReceived = true;
+    }
+    if (silenceRingingByVolumeKey(event)) {
+      return true;
     }
     boolean handled = false;
     for (KeyEventListener listener : keyEventListeners) {
@@ -828,6 +867,9 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
         return true;
       }
       backKeyDownReceived = false;
+    }
+    if (silenceRingingByVolumeKey(event)) {
+      return true;
     }
     boolean handled = false;
     for (KeyEventListener listener : keyEventListeners) {
@@ -875,6 +917,15 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
 
   public void updateWindowContextTheme() {
     getWindow().getContext().getTheme().applyStyle(Theme.isDark() ? R.style.AppTheme_Dark : R.style.AppTheme, true);
+  }
+
+  private void updateTaskDescriptionColor () {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      setTaskDescription(new ActivityManager.TaskDescription.Builder()
+        .setBackgroundColor(ColorUtils.color(255, Theme.backgroundColor()))
+        .build()
+      );
+    }
   }
 
   public void setWindowDecorSystemUiVisibility (int visibility, boolean remember) {
@@ -1183,9 +1234,16 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
     }
   }
 
+  protected boolean needPasscode () {
+    return true;
+  }
+
   public final void checkPasscode (boolean byUserLock) {
     if (byUserLock) {
       // TODO FIXME
+      return;
+    }
+    if (!needPasscode()) {
       return;
     }
     if (Passcode.instance().isLocked()) {
@@ -1195,7 +1253,18 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
         Log.e("TODO", t);
       }
     } else {
+      hidePasscode();
       Passcode.instance().trackUserActivity(false);
+    }
+  }
+
+  @Override
+  protected void onStop () {
+    super.onStop();
+    // The dialog of the request only pauses the activity, so it's left once stopped, e.g. by Home
+    if (isRequestingMicForCall) {
+      isRequestingMicForCall = false;
+      TGCallService.checkIncomingNotification();
     }
   }
 
@@ -1347,6 +1416,7 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
     setGestureNavigationEnabled(Screen.isGesturalNavigationEnabled(getResources()));
     currentOrientation = newConfig.orientation;
     Lang.checkLanguageCode();
+    TdlibManager.instance().dateManager().checkDateAndTimeFormat();
     setSystemNightMode(newConfig.uiMode & Configuration.UI_MODE_NIGHT_MASK);
     if (needRecreate) {
       recreate();
@@ -1733,6 +1803,7 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
       for (int i = size - 1; i >= 0; i--) {
         passcodeListeners.get(i).onPasscodeShowing(this, isShowing);
       }
+      TGCallService.checkIncomingNotification();
     }
   }
 
@@ -2471,6 +2542,9 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
     windows.add(window);
     checkDisallowScreenshots();
     window.showBoundWindow(rootView);
+    if (isPasscodeShowing) {
+      window.hideTemporarily();
+    }
     notifyBackPressAvailabilityChanged();
   }
 
@@ -2511,7 +2585,7 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
       PopupLayout window = windows.get(i);
       if (window.isBoundWindowShowing()) {
         if (byKeyPress && window.canHideKeyboard()) {
-          return commit || window.hideSoftwareKeyboard();
+          return !commit || window.hideSoftwareKeyboard();
         }
         if (byBackPress && window.performOnBackPressed(byHeaderBackPress, commit)) {
           return true;
@@ -2653,10 +2727,16 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
   }*/
 
   private ActivityPermissionResult requestMicPermissionCallback;
+  private boolean isRequestingMicForCall;
+
+  public boolean isRequestingMicForCall () {
+    return isRequestingMicForCall;
+  }
 
   public void requestMicPermissionForCall (@Nullable ActivityPermissionResult after) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
       this.requestMicPermissionCallback = after;
+      this.isRequestingMicForCall = true;
       requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, REQUEST_USE_MIC_CALL);
     }
   }
@@ -2746,6 +2826,9 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
   @Override
   public void onRequestPermissionsResult (int requestCode, @NonNull String[] permissions, @NonNull  int[] grantResults) {
     super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+    if (requestCode == REQUEST_USE_MIC_CALL) {
+      isRequestingMicForCall = false;
+    }
     if (grantResults.length == 0) {
       return;
     }
@@ -2870,7 +2953,10 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
   }
 
   private void setDisallowScreenshots (boolean disallow) {
-    setWindowFlags(disallow ? WindowManager.LayoutParams.FLAG_SECURE : 0, WindowManager.LayoutParams.FLAG_SECURE);
+    int flag = WindowManager.LayoutParams.FLAG_SECURE;
+    if (BitwiseUtils.hasFlag(getWindow().getAttributes().flags, flag) != disallow) {
+      setWindowFlags(disallow ? flag : 0, flag);
+    }
   }
 
   public interface ActivityListener {
@@ -3365,7 +3451,7 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
     }
     camera.setMode(options.mode, options.readyListener);
     camera.setAvatarPickerMode(options.avatarPickerMode);
-    camera.setQrListener(options.qrCodeListener, options.qrModeSubtitle, options.qrModeDebug);
+    camera.setQrListener(options.qrCodeListener, options.qrModeSubtitle, options.qrModeDebug, options.qrAcceptLinks);
     camera.setMediaEditorDelegates(options.delegate, options.selectDelegate, options.sendDelegate);
     if (needCreateCamera) {
       camera.getValue(); // Ensure view creation
@@ -3516,6 +3602,9 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
     }
     if (Config.USE_CUSTOM_NAVIGATION_COLOR) {
       updateNavigationBarColor();
+    }
+    if (!areTemp) {
+      updateTaskDescriptionColor();
     }
   }
 

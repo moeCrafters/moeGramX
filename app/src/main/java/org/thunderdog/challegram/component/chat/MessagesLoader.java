@@ -575,6 +575,11 @@ public class MessagesLoader implements Client.ResultHandler {
     }
   }
 
+  public void destroy () {
+    reuse();
+    recycleMessageViewer();
+  }
+
   public void loadPreviewMessages () {
     reuse();
 
@@ -586,7 +591,9 @@ public class MessagesLoader implements Client.ResultHandler {
     Background.instance().post(() -> {
       List<TdApi.Message> messages = new ArrayList<>();
       LongSparseArray<TdApi.User> participants = new LongSparseArray<>();
-      boolean isGroupChat = fillPreviewMessages(manager.controller(), messages, participants);
+      boolean isGroupChat = manager.controller().inStickerAppearanceMode() ?
+        fillStickerAppearancePreview(manager.controller(), messages, participants) :
+        fillPreviewMessages(manager.controller(), messages, participants);
 
       manager.setDemoParticipants(participants, isGroupChat);
 
@@ -671,7 +678,7 @@ public class MessagesLoader implements Client.ResultHandler {
     long userId = data.getLong(0);
     TdApi.User user = TD.newFakeUser(userId, parsePreviewString(data.getString(1), lang), dataArrayLength > 2 ? parsePreviewString(data.getString(2), lang) : null);
     String remoteId = dataArrayLength > 3 ? data.getString(3) : null;
-    if (!StringUtils.isEmpty(remoteId) && !Strings.isValidLink(remoteId)) {
+    if (!StringUtils.isEmpty(remoteId) && !TD.isUrlRemoteId(remoteId)) {
       TdApi.File remoteFile = tdlib.getRemoteFile(remoteId, new TdApi.FileTypeProfilePhoto(), 0);
       if (remoteFile != null) {
         user.profilePhoto = new TdApi.ProfilePhoto(0, remoteFile, remoteFile, null, false, true);
@@ -929,7 +936,7 @@ public class MessagesLoader implements Client.ResultHandler {
         fileId = item.getString(3);
         setId = item.length() > 4 ? item.getLong(4) : 0;
 
-        if (Strings.isValidLink(thumbFileId) || Strings.isValidLink(fileId))
+        if (TD.isUrlRemoteId(thumbFileId) || TD.isUrlRemoteId(fileId))
           throw new JSONException("Can't use HTTP links in stickers");
         TdApi.File thumbFile = tdlib.getRemoteFile(thumbFileId, new TdApi.FileTypeThumbnail(), 0);
         TdApi.File file = tdlib.getRemoteFile(fileId, new TdApi.FileTypeSticker(), 0);
@@ -1032,6 +1039,27 @@ public class MessagesLoader implements Client.ResultHandler {
       return isGroupChat;
     }
 
+    return false;
+  }
+
+  private static boolean fillStickerAppearancePreview (TdlibDelegate context, List<TdApi.Message> out, LongSparseArray<TdApi.User> participants) {
+    String json = "{\"member\":" + JSONObject.quote(Lang.getString(R.string.json_1_name)) + ",\"_\":[{\"text\":" + JSONObject.quote(Lang.getString(R.string.StickerPreviewMessage)) + "},{\"sticker\":[512,512,\"AAQCABMktIENAAQ7jAMIc7zJ7Xd8AAIC\",\"CAADAgADQQIAAkf7CQw2YkvFWC1DowI\",867500685606780933],\"out\":1}]}";
+    try {
+      parsePreviewMessages(context, out, participants, json);
+    } catch (Throwable t) {
+      Log.e("Cannot build sticker appearance preview", t);
+      out.clear();
+      participants.clear();
+      return false;
+    }
+    TdApi.StickerSet stickerSet = context.tdlib().clientExecuteT(new TdApi.SearchStickerSet("shimejisimulation", false), 3000, false);
+    TdApi.Sticker sticker = stickerSet != null && stickerSet.stickers.length >= 5 ? stickerSet.stickers[stickerSet.stickers.length - 5] : null;
+    for (TdApi.Message message : out) {
+      message.interactionInfo = null;
+      if (sticker != null && message.content.getConstructor() == TdApi.MessageSticker.CONSTRUCTOR) {
+        message.content = new TdApi.MessageSticker(sticker, false);
+      }
+    }
     return false;
   }
 
@@ -1409,6 +1437,8 @@ public class MessagesLoader implements Client.ResultHandler {
 
     boolean unreadFound = !needFindUnread;
     TGMessage unreadBadged = null;
+    final boolean isInitial = loadingMode == MODE_INITIAL || loadingMode == MODE_REPEAT_INITIAL;
+    final Settings.MessageState[] keptStates = isInitial ? manager.findKeptStates() : null;
 
     for (int j = maxIndex; j >= minIndex; j--) {
       if (needMeasureSpeed) {
@@ -1480,6 +1510,12 @@ public class MessagesLoader implements Client.ResultHandler {
       }
 
       cur.mergeWith(top, j == minIndex);
+      // States kept with the chat, e.g. an expanded quote, come before the first layout
+      final Settings.MessageState keptState =
+        isInitial ? manager.findKeptState(cur, keptStates) : null;
+      if (keptState != null && keptState.blocks != null) {
+        cur.restoreSwitchedBlocks(keptState.blocks);
+      }
       cur.prepareLayout();
 
       items.add(0, cur);

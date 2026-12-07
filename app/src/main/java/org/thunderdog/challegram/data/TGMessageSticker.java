@@ -17,6 +17,7 @@ package org.thunderdog.challegram.data;
 import android.graphics.Canvas;
 import android.graphics.Path;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.view.MotionEvent;
 import android.view.View;
 
@@ -39,6 +40,7 @@ import org.thunderdog.challegram.loader.Receiver;
 import org.thunderdog.challegram.loader.gif.GifBridge;
 import org.thunderdog.challegram.loader.gif.GifFile;
 import org.thunderdog.challegram.loader.gif.GifReceiver;
+import org.thunderdog.challegram.support.ViewSupport;
 import org.thunderdog.challegram.telegram.AnimatedEmojiListener;
 import org.thunderdog.challegram.telegram.TdlibEmojiManager;
 import org.thunderdog.challegram.telegram.TdlibThread;
@@ -176,7 +178,6 @@ public class TGMessageSticker extends TGMessage implements AnimatedEmojiListener
         receiver.getPreviewReceiver(key).clear();
         return;
       }
-      float corners = MoexConfig.roundedStickers ? Screen.dp(Theme.getBubbleMergeRadius()) : 0;
       //if (!invalidate) {
         DoubleImageReceiver previewReceiver = receiver.getPreviewReceiver(key);
         if (preview == null || hasAnimationEnded()) {
@@ -185,17 +186,14 @@ public class TGMessageSticker extends TGMessage implements AnimatedEmojiListener
           previewReceiver.clear();
           preview = null;
         } else {
-          previewReceiver.setRadius(corners);
           previewReceiver.requestFile(null, preview);
         }
       //}
       GifFile file = receiver.getGifReceiver(key).getCurrentFile();
       if (file != animatedFile) {
-        receiver.getGifReceiver(key).setRadius(corners);
         receiver.getGifReceiver(key).requestFile(null);         // The new file may have the same id as
         receiver.getGifReceiver(key).requestFile(animatedFile); // old file, but a different requestedSize
       }
-      receiver.getImageReceiver(key).setRadius(corners);
       receiver.getImageReceiver(key).requestFile(staticFile);
     }
 
@@ -501,6 +499,7 @@ public class TGMessageSticker extends TGMessage implements AnimatedEmojiListener
 
   public static final float MAX_STICKER_FORWARD_SIZE = 120f;
   public static final float MAX_STICKER_SIZE = 190f;
+  private static final float ANIMATED_EMOJI_ZOOM = .75f;
 
   @Nullable
   private TdApi.Sticker getBaseSticker () {
@@ -521,12 +520,59 @@ public class TGMessageSticker extends TGMessage implements AnimatedEmojiListener
     return sticker != null ? sticker.setId : 0;
   }
 
+  private boolean useStickerAppearance () {
+    TdApi.Sticker sticker = getBaseSticker();
+    return specialType == SPECIAL_TYPE_NONE && sticker != null && sticker.setId != TdConstants.TELEGRAM_ANIMATED_EMOJI_STICKER_SET_ID;
+  }
+
+  private boolean useStickerTimePosition (int position) {
+    return MoexConfig.stickerTimePosition == position && !MoexConfig.hideStickerTimestamp && useBubbles() && !useForward() && useStickerAppearance();
+  }
+
+  private final Path shapeClipPath = new Path();
+  private final RectF shapeClipRect = new RectF();
+  private final float[] shapeClipRadii = new float[4];
+
+  private int clipStickerShape (Canvas c, int left, int top, int right, int bottom) {
+    if (MoexConfig.stickerShape == MoexConfig.STICKER_SHAPE_DEFAULT || !useStickerAppearance()) {
+      return Integer.MIN_VALUE;
+    }
+    float topLeft, topRight, bottomRight, bottomLeft;
+    if (MoexConfig.stickerShape == MoexConfig.STICKER_SHAPE_BUBBLE) {
+      float defaultRadius = Screen.dp(Theme.getBubbleDefaultRadius());
+      float mergeRadius = Screen.dp(Theme.getBubbleMergeRadius());
+      boolean alignRight = alignBubbleRight();
+      boolean mergeTop = !headerDisabled();
+      boolean mergeBottom = !isBottomMessage();
+      topLeft = mergeTop && !alignRight ? mergeRadius : defaultRadius;
+      topRight = mergeTop && alignRight ? mergeRadius : defaultRadius;
+      bottomRight = mergeBottom && alignRight ? mergeRadius : defaultRadius;
+      bottomLeft = mergeBottom && !alignRight ? mergeRadius : defaultRadius;
+    } else {
+      topLeft = topRight = bottomRight = bottomLeft = Screen.dp(Theme.getBubbleMergeRadius());
+    }
+    if (shapeClipRect.left != left || shapeClipRect.top != top || shapeClipRect.right != right || shapeClipRect.bottom != bottom ||
+      shapeClipRadii[0] != topLeft || shapeClipRadii[1] != topRight || shapeClipRadii[2] != bottomRight || shapeClipRadii[3] != bottomLeft) {
+      shapeClipRect.set(left, top, right, bottom);
+      shapeClipRadii[0] = topLeft;
+      shapeClipRadii[1] = topRight;
+      shapeClipRadii[2] = bottomRight;
+      shapeClipRadii[3] = bottomLeft;
+      shapeClipPath.rewind();
+      DrawAlgorithms.buildPath(shapeClipPath, shapeClipRect, topLeft, topRight, bottomRight, bottomLeft);
+    }
+    return ViewSupport.clipPath(c, shapeClipPath);
+  }
+
   @Override
   protected void buildContent (int origMaxWidth) {
     final TdApi.Sticker sticker = getBaseSticker();
     float max = Screen.dp(useForward() ? MAX_STICKER_FORWARD_SIZE : MAX_STICKER_SIZE);
+    if (useStickerAppearance()) {
+      max = Math.min(max * MoexConfig.stickerSize / MAX_STICKER_SIZE, Math.max(origMaxWidth, max));
+    }
     if (specialType != SPECIAL_TYPE_NONE || (sticker != null && sticker.setId == TdConstants.TELEGRAM_ANIMATED_EMOJI_STICKER_SET_ID)) { // TODO check for dice sticker set id
-      max *= tdlib.emojiesAnimatedZoom();
+      max *= ANIMATED_EMOJI_ZOOM;
     }
     if (sticker != null) {
       float ratio = Math.min(max / (float) sticker.width, max / (float) sticker.height);
@@ -583,7 +629,7 @@ public class TGMessageSticker extends TGMessage implements AnimatedEmojiListener
 
   @Override
   protected int getBubbleTimePartOffsetY () {
-    return Screen.dp(4f);
+    return useStickerTimePosition(MoexConfig.STICKER_TIME_BELOW) || getStickerTimeBesideX() != -1 ? -Screen.dp(1f) : Screen.dp(4f);
   }
 
   @Override
@@ -591,7 +637,8 @@ public class TGMessageSticker extends TGMessage implements AnimatedEmojiListener
     final boolean isInMultiEmojiMode = stickersMaxRowSize > 1 || stickerRowsCount > 1;
     return Math.max(isInMultiEmojiMode ? 0 : Screen.dp(56f), stickerHeight * stickerRowsCount)
       + ((specialType == SPECIAL_TYPE_DICE || isInMultiEmojiMode) && useBubbles() && !useForward() ?
-      getBubbleTimePartOffsetY() + getBubbleTimePartHeight() + Screen.dp(2f) : 0);
+      getBubbleTimePartOffsetY() + getBubbleTimePartHeight() + Screen.dp(2f) : 0)
+      + (useStickerTimePosition(MoexConfig.STICKER_TIME_BELOW) ? getBubbleTimePartOffsetY() + getBubbleTimePartHeight() + Screen.dp(10f) : 0);
   }
 
   @Override
@@ -616,7 +663,7 @@ public class TGMessageSticker extends TGMessage implements AnimatedEmojiListener
 
   @Override
   protected int getAbsolutelyRealRightContentEdge (View view, int timePartWidth) {
-    if (msg.forwardInfo != null) {
+    if (useForward()) {
       return super.getAbsolutelyRealRightContentEdge(view, timePartWidth);
     } else {
       int left = findStickerLeft();
@@ -627,6 +674,22 @@ public class TGMessageSticker extends TGMessage implements AnimatedEmojiListener
         return Math.max(left, desiredLeft);
       }
     }
+  }
+
+  private int getStickerTimeBesideX () {
+    if (!useStickerTimePosition(MoexConfig.STICKER_TIME_BESIDE)) {
+      return -1;
+    }
+    int innerWidth = computeBubbleTimePartWidth(false);
+    int stickerLeft = findStickerLeft();
+    int startX = alignBubbleRight() ? stickerLeft - innerWidth - Screen.dp(10f) : stickerLeft + getContentWidth() + Screen.dp(10f);
+    return startX >= Screen.dp(6f) && startX + innerWidth + Screen.dp(6f) <= width ? startX : -1;
+  }
+
+  @Override
+  protected int getBubbleTimePartStartX (MessageView view, int innerWidth) {
+    int startX = getStickerTimeBesideX();
+    return startX != -1 ? startX : super.getBubbleTimePartStartX(view, innerWidth);
   }
 
   private int findStickerLeft () {
@@ -699,7 +762,9 @@ public class TGMessageSticker extends TGMessage implements AnimatedEmojiListener
                 preview.disablePorterDuffColorFilter();
                 target.disablePorterDuffColorFilter();
               }
+              int shapeSaveCount = clipStickerShape(c, left, top, right, bottom);
               DrawAlgorithms.drawReceiver(c, preview, target, !representation.isAnimated(), false, left, top, right, bottom);
+              ViewSupport.restoreClipPath(c, shapeSaveCount);
             }
           }
           if (a == 2) {
@@ -871,6 +936,10 @@ public class TGMessageSticker extends TGMessage implements AnimatedEmojiListener
     final boolean isAnimatedEmojiStickerSet = sticker != null && sticker.setId == TdConstants.TELEGRAM_ANIMATED_EMOJI_STICKER_SET_ID;
 
     GifFile animatedFile = view.getComplexReceiver().getGifReceiver(0).getCurrentFile();
+    if (animatedFile != null && sticker != null && specialType == SPECIAL_TYPE_ANIMATED_EMOJI &&
+      Td.customEmojiId(sticker) == 0) {
+      animatedFile.setVibrationPattern(Emoji.instance().getVibrationPatternType(sticker.emoji));
+    }
     if (animatedFile != null && (noLoopSettingEnabled || isAnimatedEmojiStickerSet) && animatedFile.setLooped(false)) {
       invalidate();
       return true;

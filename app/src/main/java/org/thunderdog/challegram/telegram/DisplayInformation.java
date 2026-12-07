@@ -38,9 +38,13 @@ import tgx.td.Td;
 public class DisplayInformation {
   private static final long FLAG_PREMIUM = 1;
   private static final long FLAG_VERIFIED = 1 << 1;
+  private static final long FLAG_BOT = 1 << 2;
 
   private static long buildFlags (@NonNull TdApi.User user) {
     long flags = 0;
+    if (TD.isBot(user)) {
+      flags |= FLAG_BOT;
+    }
     if (user.isPremium) {
       flags |= FLAG_PREMIUM;
     }
@@ -98,6 +102,10 @@ public class DisplayInformation {
     }
 
     saveAll();
+  }
+
+  public boolean isBot () {
+    return BitwiseUtils.hasFlag(flags, FLAG_BOT);
   }
 
   public boolean isPremium () {

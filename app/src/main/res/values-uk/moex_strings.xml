@@ -13,14 +13,10 @@
   <string name="DisableCommandsButton">Приховати кнопку команд</string>
   <string name="DisableCameraButton">Приховати кнопку камери</string>
   <string name="DisableRecordButton">Приховати кнопку камери</string>
-  <string name="MoexChatsSettings">Налаштування чатів</string>
   <string name="MoexStickersCount">Стікери</string>
   <string name="DisableStickerTimestamp">Приховати час на наліпках</string>
-  <string name="RoundedStickers">Закруглені стікери</string>
   <string name="DrawerOptions">Зовнішній вигляд меню</string>
   <string name="hidePhoneNumber">Сховати мій номер телефону</string>
-  <string name="EnableFeatures">Показати тестові налаштування</string>
-  <string name="FeaturesButtonInfo">Показувати кнопку експериментальних налаштувань в шторці</string>
   <string name="ExperimentalOptions">Експериментальні налаштування</string>
   <string name="PhoneHidden">Номер телефону приховано</string>
   <string name="showIdProfile">Відображати ID користувача в профілях</string>
@@ -28,7 +24,6 @@
   <string name="MoexAbout">Про додаток</string>
   <string name="MoexAboutText" formatted="true">**moeGramX** - це симпатичний, багатий на експериментальні функції клієнт, що базується на офіційних джерелах і TDlib. Не соромтеся пропонувати функції, повідомляти про проблеми або просто спілкуватися в нашій групі!</string>
   <string name="HideCameraButtonInfo">Опція \"Приховати кнопку камери\" також додає кнопку камери в нижню частину меню вкладених файлів</string>
-  <string name="IncreaseRecents">Збільшити кількість останніх стікерів</string>
   <string name="hideMessagesBadge">Приховати значок непрочитаних повідомлень</string>
   <string name="MoexCuteSettings">Трохи моє вже майже прибуло ~</string>
   <string name="changeSizeLimit">Роздільна здатність фото</string>
@@ -54,7 +49,7 @@
   <string name="Date">Дата</string>
   <string name="SetId">Автор</string>
   <string name="FilePath">Шлях</string>
-  <string name="FileSize">Розмір файлу</string>
+  <string name="FileSize">Розмір</string>
   <string name="SenderId">Відправник</string>
   <string name="MimeType">Тип Mime</string>
   <string name="FileRes">Роздільна здатність файлу</string>

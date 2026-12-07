@@ -52,7 +52,7 @@ public class EmojiPacksInfoView extends CustomTextView {
     setPadding(Screen.dp(16f), Screen.dp(14f), Screen.dp(16f), Screen.dp(6f));
   }
 
-  public void update (long firstEmojiId, long[] emojiPacksIds, ClickableSpan onClickListener, boolean animated) {
+  public void update (long firstEmojiId, long[] emojiPacksIds, @Nullable TdApi.FormattedText platformText, ClickableSpan onClickListener, boolean animated) {
     this.emojiPacksIds = emojiPacksIds;
     boolean isSingle = emojiPacksIds.length == 1;
 
@@ -66,62 +66,74 @@ public class EmojiPacksInfoView extends CustomTextView {
         UI.post(() -> {
           if (this.key != key) return;
           this.lastInfo = Td.toStickerSetInfo(stickerSet);
-          updateImpl(firstEmojiId, emojiPacksIds.length, onClickListener, lastInfo, false);
+          updateImpl(firstEmojiId, emojiPacksIds.length, platformText, onClickListener, lastInfo, false);
         });
       });
     }
 
-    updateImpl(firstEmojiId, emojiPacksIds.length, onClickListener, lastInfo, animated);
+    updateImpl(firstEmojiId, emojiPacksIds.length, platformText, onClickListener, lastInfo, animated);
   }
 
   public long[] getEmojiPacksIds () {
     return emojiPacksIds;
   }
 
-  private void updateImpl (long firstEmojiId, int emojiPacksCount, ClickableSpan onClickListener, @Nullable TdApi.StickerSetInfo info, boolean animated) {
-    boolean isSingle = emojiPacksCount == 1;
-
-    String link;
-    if (isSingle) {
-      link = Lang.getString(R.string.xEmojiPacksEmojiSingle,
-        info != null ? info.title : Lang.getString(R.string.LoadingMessageEmojiPack)
-      );
-    } else {
-      link = Lang.plural(R.string.xEmojiPacks, emojiPacksCount);
-    }
-    String text = Lang.getString(isSingle ? R.string.EmojiUsedFromSingle : R.string.EmojiUsedFromX, link);
-
-    // FIXME: do not rely on cloud strings here
-    final int linkStart = text.indexOf(link);
-    final int emojiStart = text.indexOf("*");
-
+  private void updateImpl (long firstEmojiId, int emojiPacksCount, @Nullable TdApi.FormattedText platformText, ClickableSpan onClickListener, @Nullable TdApi.StickerSetInfo info, boolean animated) {
     try {
-      final TdApi.FormattedText formattedTextRaw;
-      if (!isSingle || emojiStart == -1) {
-        formattedTextRaw = new TdApi.FormattedText(text, new TdApi.TextEntity[]{
-          new TdApi.TextEntity(linkStart, link.length(), new TdApi.TextEntityTypeUrl())
-        });
-      } else {
-        formattedTextRaw = new TdApi.FormattedText(text, emojiStart >= linkStart ? new TdApi.TextEntity[]{
-          new TdApi.TextEntity(linkStart, link.length(), new TdApi.TextEntityTypeUrl()),
-          new TdApi.TextEntity(emojiStart, 1, new TdApi.TextEntityTypeCustomEmoji(firstEmojiId))
-        } : new TdApi.TextEntity[]{
-          new TdApi.TextEntity(emojiStart, 1, new TdApi.TextEntityTypeCustomEmoji(firstEmojiId)),
-          new TdApi.TextEntity(linkStart, link.length(), new TdApi.TextEntityTypeUrl())
-        });
+      TdApi.FormattedText formattedTextRaw = null;
+      if (emojiPacksCount > 0) {
+        boolean isSingle = emojiPacksCount == 1;
+
+        String link;
+        if (isSingle) {
+          link = Lang.getString(R.string.xEmojiPacksEmojiSingle,
+            info != null ? info.title : Lang.getString(R.string.LoadingMessageEmojiPack)
+          );
+        } else {
+          link = Lang.plural(R.string.xEmojiPacks, emojiPacksCount);
+        }
+        String text = Lang.getString(isSingle ? R.string.EmojiUsedFromSingle : R.string.EmojiUsedFromX, link);
+
+        // FIXME: do not rely on cloud strings here
+        final int linkStart = text.indexOf(link);
+        final int emojiStart = text.indexOf("*");
+
+        if (!isSingle || emojiStart == -1) {
+          formattedTextRaw = new TdApi.FormattedText(text, new TdApi.TextEntity[]{
+            new TdApi.TextEntity(linkStart, link.length(), new TdApi.TextEntityTypeUrl())
+          });
+        } else {
+          formattedTextRaw = new TdApi.FormattedText(text, emojiStart >= linkStart ? new TdApi.TextEntity[]{
+            new TdApi.TextEntity(linkStart, link.length(), new TdApi.TextEntityTypeUrl()),
+            new TdApi.TextEntity(emojiStart, 1, new TdApi.TextEntityTypeCustomEmoji(firstEmojiId))
+          } : new TdApi.TextEntity[]{
+            new TdApi.TextEntity(emojiStart, 1, new TdApi.TextEntityTypeCustomEmoji(firstEmojiId)),
+            new TdApi.TextEntity(linkStart, link.length(), new TdApi.TextEntityTypeUrl())
+          });
+        }
+      }
+
+      if (platformText != null) {
+        formattedTextRaw = formattedTextRaw != null ? Td.concat(formattedTextRaw, new TdApi.FormattedText("\n", new TdApi.TextEntity[0]), platformText) : platformText;
+      }
+
+      if (formattedTextRaw == null) {
+        return;
       }
 
       FormattedText formattedText = FormattedText.valueOf(parent, formattedTextRaw, null);
       if (formattedText.entities != null) {
         for (TextEntity entity : formattedText.entities) {
-          entity.setOnClickListener(onClickListener);
+          if (entity.isClickable() || entity.isCustomEmoji()) {
+            entity.setOnClickListener(onClickListener);
+          }
           if (!entity.isCustomEmoji()) {
             entity.makeBold(true);
           }
         }
       }
 
-      setText(text, formattedText.entities, animated);
+      setText(formattedTextRaw.text, formattedText.entities, animated);
     } catch (Throwable t) {
       Log.e("Cannot get string", t);
     }

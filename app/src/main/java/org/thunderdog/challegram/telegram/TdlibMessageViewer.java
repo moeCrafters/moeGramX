@@ -322,7 +322,7 @@ public class TdlibMessageViewer {
       if (isVisible) {
         if (!state.visibleMessageIds.add(messageId))
           throw new IllegalStateException();
-        if (visibleMessage.needRestrictScreenshots()) {
+        if (visibleMessage.needRestrictScreenshots() && !viewport.ignoreProtectedContent) {
           if (!state.visibleProtectedMessageIds.add(messageId))
             throw new IllegalStateException();
         }
@@ -497,6 +497,7 @@ public class TdlibMessageViewer {
 
     public final TdApi.MessageSource messageSource;
     private final BaseActivity activity;
+    private final boolean ignoreProtectedContent;
     public final List<VisibleChat> visibleChats = new ArrayList<>();
     private final ViewportState state = new ViewportState();
     private final List<FutureBool> ignoreLocks = new ArrayList<>();
@@ -505,7 +506,7 @@ public class TdlibMessageViewer {
       @Override
       public void onChatHasProtectedContentChanged (long chatId, boolean hasProtectedContent) {
         context.tdlib.ui().post(() -> {
-          if (state.visibleChatIds.has(chatId) && state.visibleProtectedChatIds.add(chatId)) {
+          if (!ignoreProtectedContent && state.visibleChatIds.has(chatId) && state.visibleProtectedChatIds.add(chatId)) {
             context.checkNeedRestrictScreenshots();
           }
         });
@@ -543,6 +544,7 @@ public class TdlibMessageViewer {
       this.context = context;
       this.messageSource = messageSource;
       this.activity = activity;
+      this.ignoreProtectedContent = messageSource.getConstructor() == TdApi.MessageSourceChatList.CONSTRUCTOR;
     }
 
     public void addIgnoreLock (FutureBool act) {
@@ -734,7 +736,7 @@ public class TdlibMessageViewer {
         if (!state.visibleChatIds.add(visibleChat.chatId))
           throw new IllegalStateException();
         boolean hasProtectedContent = ChatId.isSecret(visibleChat.chatId);
-        if (!hasProtectedContent) {
+        if (!hasProtectedContent && !ignoreProtectedContent) {
           TdApi.Chat chat = context.tdlib.chat(visibleChat.chatId);
           // Allowing screenshots for `chat == null` isn't a problem here,
           // as that chat content would be protected by other components anyway.
@@ -765,6 +767,12 @@ public class TdlibMessageViewer {
     }
 
     private void viewMessagesImpl (long chatId, long[] messageIds, TdApi.MessageSource messageSource, boolean forceRead, @Nullable RunnableBool after) {
+      if (context.tdlib.isBotAccount()) {
+        if (after != null) {
+          after.runWithBool(true);
+        }
+        return;
+      }
       if (messageIds.length > 0) {
         context.tdlib.send(new TdApi.ViewMessages(chatId, messageIds, messageSource, forceRead), (ok, error) -> {
           if (after != null) {

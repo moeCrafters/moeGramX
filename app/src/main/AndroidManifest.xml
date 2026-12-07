@@ -63,6 +63,7 @@
   <uses-permission android:name="android.permission.READ_CONTACTS" />
   <uses-permission android:name="android.permission.USE_FINGERPRINT" />
   <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+  <uses-permission android:name="android.permission.CREDENTIAL_MANAGER_SET_ORIGIN" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
@@ -150,6 +151,9 @@
       android:name="google_analytics_adid_collection_enabled"
       android:value="false" />
     <meta-data
+      android:name="firebase_sessions_enabled"
+      android:value="false" />
+    <meta-data
         android:name="com.google.mlkit.vision.DEPENDENCIES"
         android:value="barcode,model2,model3" />
 
@@ -173,8 +177,18 @@
       android:stopWithTask="false">
       <property
         android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-        android:value="Telegram X is a messaging app. Users expect to receive instant new message notifications, and the app to be auto-started. A foreground service is required for push messages that require one-time end-to-end encryption key exchange (such as when users receive the first message from a new Secret Chat), for which there is no Firebase Cloud Messaging integration. Other foreground service types do not fit this use case, or can't be used on Android 15 because there are time limits or auto-starting on boot is not allowed. Using the Android work manager isn't an option either." />
+        android:value="moeGramX is a messaging app. Users expect to receive instant new message notifications, and the app to be auto-started. This foreground service has two uses. First, push messages that require one-time end-to-end encryption key exchange (such as when users receive the first message from a new Secret Chat), for which there is no Firebase Cloud Messaging integration: it runs only until the message is fetched. Second, a user-controllable background connection that keeps the connection to Telegram servers open while the app is closed, so new message notifications arrive when push delivery can't: it is on by default only where the app's push service is unavailable, and users can turn it on or off in notification settings, for example when push messages are delayed or blocked. It then runs indefinitely and must start on boot. Other foreground service types do not fit these uses, or can't be used on Android 15 because there are time limits or auto-starting on boot is not allowed. Using the Android work manager (delays of minutes or more) isn't an option either." />
     </service>
+
+    <receiver
+      android:name="moe.kirao.mgx.KeepAliveHelper$BootReceiver"
+      android:enabled="true"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+    </receiver>
 
     <service
       android:name=".service.SyncContactsService"
@@ -236,7 +250,7 @@
 
     <meta-data
       android:name="com.google.android.maps.v2.API_KEY"
-      android:value="AIzaSyDzAoJrVB72LgqSZ1LP6Hpp8egGEJVH7PA" />
+      android:value="${googleMapsApiKey}" />
 
     <uses-library
       android:name="com.google.android.maps"
@@ -280,8 +294,8 @@
       android:name=".receiver.TGAutoMessageReceiver"
       android:exported="false">
       <intent-filter>
-        <action android:name="org.thunderdog.challegram.ACTION_MESSAGE_REPLY" />
-        <action android:name="org.thunderdog.challegram.ACTION_MESSAGE_HEARD" />
+        <action android:name="${applicationId}.ACTION_MESSAGE_REPLY" />
+        <action android:name="${applicationId}.ACTION_MESSAGE_HEARD" />
       </intent-filter>
     </receiver>
     <receiver
@@ -308,9 +322,9 @@
       android:enabled="true"
       android:exported="false">
       <intent-filter>
-        <action android:name="org.thunderdog.challegram.END_CALL" />
-        <action android:name="org.thunderdog.challegram.DECLINE_CALL" />
-        <action android:name="org.thunderdog.challegram.ANSWER_CALL" />
+        <action android:name="${applicationId}.END_CALL" />
+        <action android:name="${applicationId}.DECLINE_CALL" />
+        <action android:name="${applicationId}.ANSWER_CALL" />
       </intent-filter>
     </receiver>
 
@@ -320,11 +334,11 @@
       android:exported="false"
       android:enabled="true">
       <intent-filter>
-        <action android:name="org.thunderdog.challegram.ACTION_PLAY_SKIP_PREVIOUS" />
-        <action android:name="org.thunderdog.challegram.ACTION_PLAY_SKIP_NEXT" />
-        <action android:name="org.thunderdog.challegram.ACTION_PLAY_STOP" />
-        <action android:name="org.thunderdog.challegram.ACTION_PLAY_PLAY" />
-        <action android:name="org.thunderdog.challegram.ACTION_PLAY_PAUSE" />
+        <action android:name="${applicationId}.ACTION_PLAY_SKIP_PREVIOUS" />
+        <action android:name="${applicationId}.ACTION_PLAY_SKIP_NEXT" />
+        <action android:name="${applicationId}.ACTION_PLAY_STOP" />
+        <action android:name="${applicationId}.ACTION_PLAY_PLAY" />
+        <action android:name="${applicationId}.ACTION_PLAY_PAUSE" />
       </intent-filter>
     </receiver>
 
@@ -342,17 +356,29 @@
       android:enabled="true"
       android:exported="false">
       <intent-filter>
-        <action android:name="org.thunderdog.challegram.ACTION_STOP_LOCATION" />
+        <action android:name="${applicationId}.ACTION_STOP_LOCATION" />
       </intent-filter>
     </receiver>
 
+
+    <activity
+      android:name=".CallActivity"
+      android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|locale|layoutDirection|uiMode"
+      android:excludeFromRecents="true"
+      android:launchMode="singleInstance"
+      android:showWhenLocked="true"
+      android:taskAffinity="${applicationId}.call"
+      android:turnScreenOn="true"
+      android:windowSoftInputMode="stateHidden|adjustPan"
+      android:exported="false"
+      tools:targetApi="o_mr1" />
 
     <activity
       android:name=".ManageSpaceActivity"
       android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|locale|layoutDirection|uiMode"
       android:launchMode="singleTask"
       android:windowSoftInputMode="adjustPan"
-      android:exported="true" />
+      android:exported="false" />
 
     <activity
       android:name=".MainActivity"
@@ -363,6 +389,11 @@
       <intent-filter android:label="@string/AppName">
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.NOTIFICATION_PREFERENCES" />
       </intent-filter>
 
       <!-- Share from other apps -->

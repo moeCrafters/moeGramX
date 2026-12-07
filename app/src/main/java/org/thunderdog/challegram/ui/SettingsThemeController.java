@@ -52,7 +52,6 @@ import org.thunderdog.challegram.theme.ThemeId;
 import org.thunderdog.challegram.theme.ThemeInfo;
 import org.thunderdog.challegram.theme.ThemeManager;
 import org.thunderdog.challegram.tool.Fonts;
-import org.thunderdog.challegram.tool.Screen;
 import org.thunderdog.challegram.tool.Strings;
 import org.thunderdog.challegram.tool.UI;
 import org.thunderdog.challegram.unsorted.AppContext;
@@ -333,7 +332,7 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
           v.getToggler().setRadioEnabled(Settings.instance().needPreviewChatOnHold(), isUpdate);
         } else if (itemId == R.id.btn_sendByEnter) {
           v.getToggler().setRadioEnabled(Settings.instance().needSendByEnter(), isUpdate);
-        } else if (itemId == R.id.btn_toggleNewSetting) {
+        } else if (itemId == R.id.btn_toggleNewSetting || itemId == R.id.btn_wrapCodeBlocks) {
           updateSettingView(v, item, isUpdate);
         } else if (itemId == R.id.btn_updateAutomatically) {
           int mode = Settings.instance().getAutoUpdateMode();
@@ -596,6 +595,15 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
       items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
       items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_instantViewMode, 0, R.string.AutoInstantView));
       items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
+      if (!Config.AUTOMATIC_CODE_WRAPPING) {
+        items.add(new ListItem(
+          ListItem.TYPE_RADIO_SETTING,
+          R.id.btn_wrapCodeBlocks,
+          0,
+          R.string.WrapCodeBlocks
+        ).setLongId(Settings.SETTING_FLAG_WRAP_CODE_BLOCKS));
+        items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
+      }
       items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_toggleNewSetting, 0, R.string.OpenEmbed).setLongId(Settings.SETTING_FLAG_NO_EMBEDS).setBoolValue(true));
       items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
       items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, Lang.getMarkdownString(this, R.string.OpenEmbedDesc), false));
@@ -666,7 +674,7 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
       items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
 
       tdlib.getTesterLevel(testerLevel -> runOnUiThreadOptional(() -> {
-        boolean needBatman = testerLevel >= Tdlib.TesterLevel.MIN_LEVEL_FOR_BATMAN_EFFECT || Settings.instance().getNewSetting(Settings.SETTING_FLAG_BATMAN_POLL_TRANSITIONS);
+        boolean needBatman = true;
         int index = adapter.indexOfViewById(R.id.btn_secret_batmanTransitions);
         boolean hasBatman = index != -1;
         if (needBatman != hasBatman) {
@@ -1235,7 +1243,7 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
       Settings.instance().setNeedHideChatKeyboardOnScroll(adapter.toggleView(v));
     } else if (viewId == R.id.btn_sendByEnter) {
       Settings.instance().setNeedSendByEnter(adapter.toggleView(v));
-    } else if (viewId == R.id.btn_toggleNewSetting) {
+    } else if (viewId == R.id.btn_toggleNewSetting || viewId == R.id.btn_wrapCodeBlocks) {
       handleSettingClick(v, adapter);
     } else if (viewId == R.id.btn_subscribeToBeta) {
       tdlib.ui().subscribeToBeta(this);
@@ -1526,15 +1534,8 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
     if (highlightItemId != 0) {
       int position = adapter.indexOfViewById(highlightItemId);
       if (position != -1) {
-        ((LinearLayoutManager) getRecyclerView().getLayoutManager()).scrollToPositionWithOffset(position, Screen.dp(8f));
         highlightItemId = 0;
-        getRecyclerView().postDelayed(() -> {
-          RecyclerView.ViewHolder holder = getRecyclerView().findViewHolderForAdapterPosition(position);
-          if (holder != null) {
-            holder.itemView.setPressed(true);
-            holder.itemView.postDelayed(() -> holder.itemView.setPressed(false), 440);
-          }
-        }, 300);
+        scrollToAndHighlight(position);
       }
     }
   }

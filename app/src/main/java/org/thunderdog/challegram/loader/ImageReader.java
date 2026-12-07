@@ -34,6 +34,7 @@ import org.thunderdog.challegram.N;
 import org.thunderdog.challegram.U;
 import org.thunderdog.challegram.config.Config;
 import org.thunderdog.challegram.filegen.TdlibFileGenerationManager;
+import org.thunderdog.challegram.loader.gif.GifFile;
 import org.thunderdog.challegram.loader.svg.SvgRender;
 import org.thunderdog.challegram.support.Mp3Support;
 import org.thunderdog.challegram.tool.UI;
@@ -50,6 +51,11 @@ import java.nio.channels.FileChannel;
 import me.vkryl.core.StringUtils;
 
 public class ImageReader {
+  private static final int MAX_WEBP_SIZE = 4096;
+  // RecordingCanvas.MAX_BITMAP_SIZE: Android 7+ refuses to draw a larger bitmap
+  private static final int MAX_BITMAP_BYTES = 100 * 1024 * 1024;
+  private static final int MAX_BYTES_PER_PIXEL = 8;
+
   private static ImageReader instance;
 
   public static ImageReader instance () {
@@ -206,6 +212,16 @@ public class ImageReader {
                 decoder.setTargetSize(width = (int) ((float) width * ratio), height = (int) ((float) height * ratio));
               }
             }
+            long pixels = (long) width * height;
+            if (pixels * MAX_BYTES_PER_PIXEL > MAX_BITMAP_BYTES) {
+              // ImageDecoder tells its config only after decoding, BitmapFactory picks the same
+              double scale = Math.sqrt((double) MAX_BITMAP_BYTES / (pixels * bytesPerPixel(path)));
+              if (scale < 1.0) {
+                width = (int) (width * scale);
+                height = (int) (height * scale);
+                decoder.setTargetSize(width, height);
+              }
+            }
             if (needSquare && width != height) {
               if (width > height) {
                 decoder.setCrop(new Rect(width / 2 - height / 2, 0, width / 2 + height / 2 + height % 2, height));
@@ -261,6 +277,19 @@ public class ImageReader {
     } else {
       opts.inPreferredConfig = Bitmap.Config.RGB_565;
     }
+    int bytesPerPixel = bytesPerPixel(opts);
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && bytesPerPixel > 2 &&
+      opts.inPreferredConfig == Bitmap.Config.RGB_565 &&
+      !fitsCanvas(opts.outWidth, opts.outHeight, opts.inSampleSize, bytesPerPixel)) {
+      // Bounds were read for ARGB_8888, and only opaque images get RGB_565
+      opts.inJustDecodeBounds = true;
+      decodeFile(path, opts);
+      opts.inJustDecodeBounds = false;
+      bytesPerPixel = bytesPerPixel(opts);
+    }
+    while (!fitsCanvas(opts.outWidth, opts.outHeight, opts.inSampleSize, bytesPerPixel)) {
+      opts.inSampleSize *= 2;
+    }
 
     if (file.shouldBeCached() && !file.isWebp() && !file.needBlur() && Config.PIN_BITMAP_ENABLED) {
       opts.inPurgeable = true;
@@ -279,12 +308,29 @@ public class ImageReader {
 
           BitmapFactory.Options bmOptions = new BitmapFactory.Options();
           bmOptions.inJustDecodeBounds = true;
-          N.loadWebpImage(null, buffer, buffer.limit(), bmOptions, true);
-          bitmap = Bitmap.createBitmap(bmOptions.outWidth, bmOptions.outHeight, Bitmap.Config.ARGB_8888);
+          if (!N.loadWebpImage(null, buffer, buffer.limit(), bmOptions, true)) {
+            throw new IllegalArgumentException("WebP image is too large");
+          }
+          int size = file.getSize();
+          int sampleSize = size != 0 ? calculateInSampleSize(bmOptions, size, size) : 1;
+          // A divisor of both sides, so pixels average whole blocks
+          while (sampleSize > 1 &&
+            (bmOptions.outWidth % sampleSize != 0 || bmOptions.outHeight % sampleSize != 0)) {
+            sampleSize--;
+          }
+          int maxSide = Math.max(bmOptions.outWidth, bmOptions.outHeight);
+          while ((maxSide + sampleSize - 1) / sampleSize > MAX_WEBP_SIZE) {
+            sampleSize++;
+          }
+          int width = (bmOptions.outWidth + sampleSize - 1) / sampleSize;
+          int height = (bmOptions.outHeight + sampleSize - 1) / sampleSize;
+          bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
           N.loadWebpImage(bitmap, buffer, buffer.limit(), null, !opts.inPurgeable);
         } catch (Throwable t) {
           Log.e(Log.TAG_IMAGE_LOADER, "#%s: Cannot load bitmap, config: %s", t, file.toString(), opts.inPreferredConfig.toString());
           webpDecoderFailed = true;
+          U.recycle(bitmap);
+          bitmap = null;
         }
       }
 
@@ -293,6 +339,18 @@ public class ImageReader {
         if (mimeType != null && !"image/webp".equals(mimeType)) {
           Log.e(Log.TAG_IMAGE_LOADER, "#%s: Not WebP, retry with system decoder: %s", file.toString(), mimeType);
           isWebP = false;
+          opts.inJustDecodeBounds = true;
+          decodeFile(path, opts);
+          opts.inJustDecodeBounds = false;
+          int size = file.getSize();
+          // BitmapFactory rounds it down to a power of two
+          int sampleSize =
+            Integer.highestOneBit(size != 0 ? calculateInSampleSize(opts, size, size) : 1);
+          int maxSide = Math.max(opts.outWidth, opts.outHeight);
+          while ((maxSide + sampleSize - 1) / sampleSize > MAX_WEBP_SIZE) {
+            sampleSize *= 2;
+          }
+          opts.inSampleSize = sampleSize;
         }
       }
 
@@ -617,6 +675,34 @@ public class ImageReader {
     return calculateInSampleSize(options.outWidth, options.outHeight, reqWidth, reqHeight);
   }
 
+  private static boolean fitsCanvas (int width, int height, int sampleSize, int bytesPerPixel) {
+    long pixels = (long) ((width + sampleSize - 1) / sampleSize) *
+      ((height + sampleSize - 1) / sampleSize);
+    return pixels * bytesPerPixel <= MAX_BITMAP_BYTES;
+  }
+
+  private static int bytesPerPixel (BitmapFactory.Options opts) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      if (opts.outConfig == Bitmap.Config.RGBA_F16) {
+        return MAX_BYTES_PER_PIXEL;
+      }
+      if (opts.outConfig == Bitmap.Config.RGB_565) {
+        return 2;
+      }
+    }
+    // Decoders give RGB_565 only to opaque images, and only a JPEG is opaque by its format
+    boolean opaque565 = opts.inPreferredConfig == Bitmap.Config.RGB_565 &&
+      "image/jpeg".equals(opts.outMimeType);
+    return opaque565 ? 2 : 4;
+  }
+
+  private static int bytesPerPixel (String path) {
+    BitmapFactory.Options opts = new BitmapFactory.Options();
+    opts.inJustDecodeBounds = true;
+    decodeFile(path, opts);
+    return bytesPerPixel(opts);
+  }
+
   public static int ceilInSampleSize (int width, int height, int reqWidth, int reqHeight) {
     return (height <= reqHeight && width <= reqHeight) ? 1 : Math.max(1, Math.max(width / reqWidth, height / reqHeight) - 1);
   }
@@ -664,7 +750,8 @@ public class ImageReader {
 
   public static Bitmap decodeVideoFrame (String path, int maxSize) {
     long[] metadata = new long[N.DECODER_METADATA_ARRAY_SIZE];
-    long ptr = N.createDecoder(path, metadata, 0);
+    // Called only for video stickers
+    long ptr = N.createDecoder(path, metadata, 0, GifFile.MAX_VIDEO_STICKER_SIZE);
     if (ptr == 0)
       return null;
     int rotation = U.getVideoRotation(path);
@@ -865,8 +952,9 @@ public class ImageReader {
       int scaledHeight = Math.max(1, (int) (height * ratio));
       resized = Bitmap.createScaledBitmap(bitmap, scaledWidth, scaledHeight, true);
       if (resized != null) {
-        if (allowRecycle && !bitmap.isRecycled()) {
-          bitmap.recycle();
+        // Android may give the same bitmap when the size doesn't change
+        if (allowRecycle && resized != bitmap) {
+          U.recycle(bitmap);
         }
         if (pin) {
           N.pinBitmapIfNeeded(resized);
@@ -875,7 +963,9 @@ public class ImageReader {
     } catch (Throwable t) {
       Log.w("Cannot resize bitmap", t);
       if (!returnOriginal) {
-        if (resized != null) { try { resized.recycle(); } catch (Throwable ignored) { } }
+        if (resized != bitmap) {
+          U.recycle(resized);
+        }
         throw t;
       }
     }

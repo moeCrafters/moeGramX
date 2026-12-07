@@ -107,7 +107,7 @@ public class UI {
   public static int TEST_MODE = TEST_MODE_NONE;
 
   public static boolean inTestMode () {
-    return TEST_MODE != TEST_MODE_NONE;
+    return TEST_MODE == TEST_MODE_USER;
   }
 
   public static boolean inUiThread () {
@@ -199,7 +199,12 @@ public class UI {
 
   public static void startNotificationService () {
     if (Config.SERVICES_ENABLED) {
-      startService(new Intent(AppContext.get(), NetworkListenerService.class), false, false, null);
+      Intent intent = new Intent(AppContext.get(), NetworkListenerService.class);
+      if (Settings.instance().isReceivingPushMessages()) {
+        AppContext.get().stopService(intent);
+      } else {
+        startService(intent, false, false, null);
+      }
     }
   }
 
@@ -768,7 +773,10 @@ public class UI {
 
   public static void setSoftInputMode (BaseActivity context, int inputMode) {
     if (context != null) {
-      context.getWindow().setSoftInputMode(inputMode);
+      Window window = context.getWindow();
+      if (window.getAttributes().softInputMode != inputMode) {
+        window.setSoftInputMode(inputMode);
+      }
     }
   }
 

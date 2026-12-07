@@ -28,6 +28,7 @@ import android.os.Bundle;
 import android.os.Parcelable;
 import android.provider.MediaStore;
 import android.provider.Settings;
+import android.text.Spanned;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -40,6 +41,7 @@ import androidx.core.app.ActivityCompat;
 
 import org.thunderdog.challegram.BaseActivity;
 import org.thunderdog.challegram.BuildConfig;
+import org.thunderdog.challegram.CallActivity;
 import org.thunderdog.challegram.Log;
 import org.thunderdog.challegram.MainActivity;
 import org.thunderdog.challegram.R;
@@ -79,6 +81,7 @@ public class Intents {
   public static final int ACTIVITY_RESULT_RINGTONE_NOTIFICATION = 108;
   public static final int ACTIVITY_RESULT_VIDEO_CAPTURE = 109;
   public static final int ACTIVITY_RESULT_MANAGE_STORAGE = 110;
+  public static final int ACTIVITY_RESULT_RESOLUTION_BOT = 111;
 
   private static final String PACKAGE_NAME = BuildConfig.APPLICATION_ID; // AppContext.get().getPackageName();
 
@@ -86,13 +89,28 @@ public class Intents {
   public static final String ACTION_OPEN_CHAT = PACKAGE_NAME + ".OPEN_CHAT";
 
   public static final String ACTION_OPEN_CALL = PACKAGE_NAME + ".OPEN_CALL";
+  public static final String KEY_OPEN_CHAT = "open_chat";
+  public static final String KEY_ACCOUNT_ID = "account_id";
+  public static final String KEY_CALL_ID = "call_id";
 
   public static final String ACTION_END_CALL = PACKAGE_NAME + ".END_CALL";
   public static final String ACTION_DECLINE_CALL = PACKAGE_NAME + ".DECLINE_CALL";
   public static final String ACTION_ANSWER_CALL = PACKAGE_NAME + ".ANSWER_CALL";
+  public static final String ACTION_CALL_BACK = PACKAGE_NAME + ".CALL_BACK";
+  public static final String KEY_USER_ID = "user_id";
+  private static final String KEY_CALL_BACK_TOKEN = "call_back_token";
+
+  public static final int REQUEST_CODE_CALL_SCREEN = 0;
+  public static final int REQUEST_CODE_CALL_ANSWER = 1;
+  public static final int REQUEST_CODE_CALL_FULL_SCREEN = 2;
+  public static final int REQUEST_CODE_CALL_DECLINE = 3;
+  public static final int REQUEST_CODE_CALL_END = 4;
+  public static final int REQUEST_CODE_CALL_RATING = 5;
+  public static final int REQUEST_CODE_CALL_BACK = 6;
 
   public static final String ACTION_OPEN_LOGS = PACKAGE_NAME + ".OPEN_LOGS";
   public static final String ACTION_OPEN_PLAYER = PACKAGE_NAME + ".OPEN_PLAYER";
+  public static final String ACTION_OPEN_KEEP_ALIVE_SETTINGS = PACKAGE_NAME + ".OPEN_KEEP_ALIVE_SETTINGS";
 
   public static final String ACTION_LOCATION_VIEW = PACKAGE_NAME + ".ACTION_VIEW_LOCATION";
   public static final String ACTION_LOCATION_RESOLVE = PACKAGE_NAME + ".ACTION_RESOLVE_LOCATION";
@@ -539,13 +557,17 @@ public class Intents {
     }
   }
 
-  public static void shareText (String text) {
+  public static void shareText (CharSequence text) {
     try {
       Intent intent;
 
       intent = new Intent(Intent.ACTION_SEND);
       intent.setType("text/plain");
-      intent.putExtra(Intent.EXTRA_TEXT, text);
+      intent.putExtra(Intent.EXTRA_TEXT, text.toString());
+      String htmlText = text instanceof Spanned ? TD.toHtmlCopyText((Spanned) text) : null;
+      if (htmlText != null) {
+        intent.putExtra(Intent.EXTRA_HTML_TEXT, htmlText);
+      }
 
       UI.startActivity(Intent.createChooser(intent, Lang.getString(R.string.ShareTitleText)));
     } catch (Throwable t) {
@@ -681,11 +703,56 @@ public class Intents {
     return intent;
   }
 
-  public static Intent valueOfCall () {
+  public static Intent valueOfCall (int accountId, int callId) {
+    Intent intent = new Intent(UI.getContext(), CallActivity.class);
+    secureIntent(intent, false);
+    intent.setAction(Intents.ACTION_OPEN_CALL);
+    intent.putExtra(KEY_ACCOUNT_ID, accountId);
+    intent.putExtra(KEY_CALL_ID, callId);
+    return intent;
+  }
+
+  public static Intent valueOfCallInApp (boolean openChat) {
     Intent intent = new Intent(UI.getContext(), MainActivity.class);
     secureIntent(intent, false);
     intent.setAction(Intents.ACTION_OPEN_CALL);
+    intent.putExtra(KEY_OPEN_CHAT, openChat);
     return intent;
+  }
+
+  public static final String KEY_ANSWER_CALL = "answer_call";
+
+  public static Intent valueOfAnswerCall (int accountId, int callId) {
+    Intent intent = valueOfCall(accountId, callId);
+    intent.putExtra(KEY_ANSWER_CALL, true);
+    return intent;
+  }
+
+  public static Intent valueOfAnswerCallInApp (int accountId, int callId) {
+    Intent intent = valueOfCallInApp(false);
+    intent.putExtra(KEY_ANSWER_CALL, true);
+    intent.putExtra(KEY_ACCOUNT_ID, accountId);
+    intent.putExtra(KEY_CALL_ID, callId);
+    intent.putExtra(KEY_CALL_BACK_TOKEN, callBackToken());
+    return intent;
+  }
+
+  public static Intent valueOfCallBack (int accountId, long userId) {
+    Intent intent = new Intent(UI.getContext(), MainActivity.class);
+    secureIntent(intent, false);
+    intent.setAction(ACTION_CALL_BACK + "." + accountId + "." + userId);
+    intent.putExtra(KEY_ACCOUNT_ID, accountId);
+    intent.putExtra(KEY_USER_ID, userId);
+    intent.putExtra(KEY_CALL_BACK_TOKEN, callBackToken());
+    return intent;
+  }
+
+  private static long callBackToken () {
+    return org.thunderdog.challegram.unsorted.Settings.instance().getCallBackToken();
+  }
+
+  public static boolean isCallBackTrusted (Intent intent) {
+    return intent.getLongExtra(KEY_CALL_BACK_TOKEN, 0) == callBackToken();
   }
 
   public static Intent valueOfPlayer (int accountId) {
@@ -713,7 +780,7 @@ public class Intents {
   public static Intent valueOfLocalChatId (int accountId, long localChatId, long specificMessageId) {
     Intent intent = new Intent(UI.getContext(), MainActivity.class);
     secureIntent(intent, true);
-    intent.setAction(Intents.ACTION_OPEN_CHAT + "." + accountId + "." + localChatId + "." + Math.random());
+    intent.setAction(Intents.ACTION_OPEN_CHAT + "." + accountId + "." + localChatId);
     intent.putExtra("account_id", accountId);
     intent.putExtra("local_id", localChatId);
     intent.putExtra("message_id", specificMessageId);

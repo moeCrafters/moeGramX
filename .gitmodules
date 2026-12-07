@@ -73,11 +73,6 @@
 	url = https://github.com/TGX-Android/X-Core
 	shallow = true
 	branch = main
-[submodule "rlottie"]
-	path = app/jni/third_party/rlottie
-	url = https://github.com/TGX-Android/rlottie
-	shallow = true
-	branch = main
 [submodule "vkryl/td"]
 	path = vkryl/td
 	url = https://github.com/TGX-Android/tdlib-utils
@@ -88,11 +83,6 @@
 	url = https://github.com/TGX-Android/X-Android
 	shallow = true
 	branch = main
-[submodule "usrsctp"]
-	path = app/jni/tgvoip/third_party/usrsctp
-	url = https://github.com/sctplab/usrsctp
-	shallow = true
-	branch = master
 [submodule "libsrtp"]
 	path = app/jni/tgvoip/third_party/libsrtp
 	url = https://github.com/cisco/libsrtp
@@ -102,7 +92,7 @@
 	path = app/jni/tgvoip/third_party/openh264
 	url = https://github.com/cisco/openh264
 	shallow = true
-	branch = openh264v2.4.1
+	branch = openh264v2.7.0
 [submodule "abseil"]
 	path = app/jni/tgvoip/third_party/abseil-cpp
 	url = https://github.com/abseil/abseil-cpp
@@ -118,24 +108,9 @@
 	url = https://github.com/TGX-Android/tgcalls
 	shallow = true
 	branch = production
-[submodule "libevent"]
-	path = app/jni/tgvoip/third_party/libevent
-	url = https://github.com/TGX-Android/libevent
-	shallow = true
-	branch = main
-[submodule "crc32c"]
-	path = app/jni/tgvoip/third_party/crc32c
-	url = https://github.com/google/crc32c
-	shallow = true
-	branch = main
 [submodule "rnnoise"]
 	path = app/jni/tgvoip/third_party/rnnoise
 	url = https://github.com/xiph/rnnoise
-	shallow = true
-	branch = main
-[submodule "rtc_base"]
-	path = app/jni/tgvoip/third_party/webrtc_deps/base
-	url = https://chromium.googlesource.com/chromium/src/base
 	shallow = true
 	branch = main
 [submodule "rtc_third_party"]
@@ -153,14 +128,19 @@
 	url = https://github.com/androidx/media
 	shallow = true
 	branch = release
-[submodule "app/jni/third_party/pixman"]
-	path = app/jni/third_party/pixman
-	url = https://gitlab.freedesktop.org/pixman/pixman.git
-	shallow = true
-	branch = master
 [submodule "libprisma"]
 	path = app/jni/third_party/libprisma
 	url = https://github.com/TelegramMessenger/libprisma
+	shallow = true
+    branch = master
+[submodule "tlottie"]
+	path = app/jni/third_party/tlottie
+	url = https://github.com/TGX-Android/tlottie
+	shallow = true
+	branch = production
+[submodule "boost-regex"]
+	path = app/jni/third_party/boost-regex
+	url = https://github.com/boostorg/regex
 	shallow = true
 	branch = master
 [submodule "app/jni/plugins/quickjs"]

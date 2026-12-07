@@ -19,7 +19,7 @@
   <item name="btn_installPlugin" type="id" />
   <item name="btn_safeModeStart" type="id" />
   <item name="btn_hidePhone" type="id" />
-  <item name="btn_enableFeaturesButton" type="id" />
+  <item name="btn_allowTestDcLogin" type="id" />
   <item name="btn_showIdProfile" type="id" />
   <item name="btn_disableSendAsButton" type="id" />
   <item name="btn_roundedStickers" type="id" />
@@ -44,6 +44,13 @@
   <item name="btn_disableReactions" type="id"/>
   <item name="btn_hideMessagePanelButtons" type="id" />
   <item name="btn_hideBottomBar" type="id" />
+  <item name="btn_channelBottomBar" type="id" />
+  <item name="btn_channelBottomBarMode" type="id" />
+  <item name="btn_channelBottomBarCollapse" type="id" />
+  <item name="btn_channelBottomBarStatic" type="id" />
+  <item name="btn_channelBottomActionDiscuss" type="id" />
+  <item name="btn_channelBottomActionMute" type="id" />
+  <item name="btn_channelBottomActionDirectMessages" type="id" />
   <item name="controller_details" type="id"/>
   <item name="btn_msgDetails" type="id"/>
   <item name="btn_chatIdDetails" type="id"/>
@@ -87,4 +94,30 @@
   <item name="btn_setPersonalChannel" type="id" />
   <item name="btn_toggleEdgeAnimSide" type="id" />
   <item name="btn_profileChannel" type="id" />
+  <item name="btn_headerAvatar" type="id" />
+  <item name="btn_botTokenLogin" type="id" />
+  <item name="btn_keepAliveService" type="id" />
+  <item name="controller_passkeys" type="id" />
+  <item name="btn_passkeys" type="id" />
+  <item name="btn_passkey" type="id" />
+  <item name="btn_passkeySettings" type="id" />
+  <item name="btn_passkeyAdd" type="id" />
+  <item name="stickerAppearancePreview" type="id" />
+  <item name="btn_stickerSize" type="id" />
+  <item name="btn_stickerShape" type="id" />
+  <item name="btn_stickerShapeDefault" type="id" />
+  <item name="btn_stickerShapeRounded" type="id" />
+  <item name="btn_stickerShapeBubble" type="id" />
+  <item name="btn_stickerTimePosition" type="id" />
+  <item name="btn_stickerTimeOverlay" type="id" />
+  <item name="btn_stickerTimeBelow" type="id" />
+  <item name="btn_stickerTimeBeside" type="id" />
+  <item name="btn_crashReports" type="id" />
+  <item name="menu_btn_downloads" type="id" />
+  <item name="controller_downloads" type="id" />
+  <item name="btn_pauseAllDownloads" type="id" />
+  <item name="btn_clearRecentDownloads" type="id" />
+  <item name="btn_removeFromDownloads" type="id" />
+  <item name="btn_drawerItems" type="id" />
+  <item name="btn_drawerItem" type="id" />
 </resources>

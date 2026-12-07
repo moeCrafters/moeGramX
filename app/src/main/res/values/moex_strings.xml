@@ -18,23 +18,17 @@
   <string name="DisableCommandsButton">Commands</string>
   <string name="DisableCameraButton">Camera</string>
   <string name="DisableRecordButton">Media</string>
-  <string name="MoexChatsSettings">Chats options</string>
   <string name="MoexStickersCount">Stickers</string>
   <string name="DisableStickerTimestamp">Hide time on stickers</string>
-  <string name="RoundedStickers">Rounded stickers</string>
   <string name="DrawerOptions">Drawer appearance</string>
   <string name="hidePhoneNumber">Hide phone number</string>
-  <string name="EnableFeatures">Allow debug options</string>
-  <string name="FeaturesButtonInfo">Show experimental features such as testing DC switch or a feature toggles button in various scenarios</string>
   <string name="ExperimentalOptions">Experimental options</string>
   <string name="PhoneHidden">Phone hidden</string>
   <string name="showIdProfile">Show User ID in profiles</string>
   <string name="DisableSendAsButton">Channels</string>
   <string name="MoexAbout">About</string>
   <string name="MoexAboutText" formatted="true">**moeGramX** — is a cute features rich a bit experimental client based on the official sources and TDlib. Feel free to suggest some features, report problems or just chat in our Discuss group!</string>
-  <string name="MoexVer" translatable="false">moeGramX v1.6.1-release (Gyeongdan)</string>
   <string name="HideCameraButtonInfo">Hide camera button option also adds a camera button to the buttom of the attach menu</string>
-  <string name="IncreaseRecents">Increase recent stickers</string>
   <string name="hideMessagesBadge">Hide unread messages badge</string>
   <string name="moexChannel" translatable="false">\@moeGramX</string>
   <string name="moexChat" translatable="false">\@moe_chat</string>
@@ -113,6 +107,62 @@
   <string name="moex_birthdayBarSubtitle">Birthday today</string>
   <string name="moex_birthdaysTodayTitle">%1$d birthdays today</string>
   <string name="ProfileChannel">Profile Channel</string>
+  <string name="HeaderAvatar">Show account avatar instead of menu button</string>
+  <string name="BotTokenLogin">Log in with bot token</string>
+  <string name="BotToken">Bot token</string>
+  <string name="BotTokenLoginHint">Enter the token you got from @BotFather.</string>
+  <string name="BotNoChats">No chat list for bots\n\nTelegram doesn\'t let bots keep message history. Search by username to open a chat; new messages stay until the app restarts.</string>
+  <string name="BotSharedMediaUnavailable">Shared media browsing is not available for bot accounts.</string>
+  <string name="KeepAliveService">Background connection</string>
+  <string name="KeepAliveServiceTitle">Sprinkling moe over chats ~</string>
+  <string name="KeepAliveServiceText">Waiting for new messages</string>
+  <string name="KeepAliveServiceInfo">Keep a connection to Telegram while the app is closed, so new messages arrive even when push notifications are delayed or blocked. Android shows an ongoing notification while it\'s on, and battery usage may increase.</string>
+  <string name="KeepAliveServiceTurnOn">Turn on background connection</string>
+  <string name="NotificationsGuideKeepAlive">This version of moeGramX can\'t get push notifications on this device, so new messages only arrive while the app is open. Turn on **Background connection** to stay connected to Telegram while the app is closed.</string>
+  <string name="Passkeys">Passkeys</string>
+  <string name="PasskeysRetry">Couldn\'t load. Tap to retry</string>
+  <string name="PasskeyInfo">Your passkey is stored securely in your password manager, and lets you log in with your face, fingerprint or screen lock.</string>
+  <string name="PasskeyUnknown">Passkey</string>
+  <string name="PasskeyLimitReached">You\'ve added the maximum number of passkeys. Delete one to add another.</string>
+  <string name="PasskeyCreatedOn">Created %s</string>
+  <string name="PasskeyLastUsedOn">Last used %s</string>
+  <string name="PasskeyDeleteTitle">Delete Passkey</string>
+  <string name="PasskeyDeleteText">Once deleted, this passkey can\'t be used to log in.\n\nDon\'t forget to remove it from your password manager too.</string>
+  <string name="PasskeyAdded">Passkey added</string>
+  <string name="PasskeyExists">Your password manager already has a passkey for this account</string>
+  <string name="PasskeyInvalidResponse">Couldn\'t read the passkey data</string>
+  <string name="login_PasskeyHint">Please enter your phone number or [log in using passkey](%1$s)</string>
+  <string name="PasskeyUnsupportedTitle">No supported password manager</string>
+  <string name="PasskeyUnsupportedInfo">Some password managers, such as Google Password Manager, only trust the official Telegram app. Install one without this restriction, such as [Bitwarden](https://github.com/bitwarden/android), and turn it on in your device\'s password settings.</string>
+  <string name="StickerSizeDp" translatable="false">%1$d dp</string>
+  <string name="StickerShape">Shape</string>
+  <string name="StickerShapeRounded">Rounded</string>
+  <string name="StickerShapeBubble">Message bubble</string>
+  <string name="StickerTimePosition">Time position</string>
+  <string name="StickerTimeBelow">Below sticker</string>
+  <string name="StickerTimeBeside">Beside sticker</string>
+  <string name="StickerTimeBubblesOnly">Time position and hiding apply only to the bubble chat style.</string>
+  <string name="StickerPreviewMessage">I can eat glass and it doesn\'t hurt me.</string>
+  <string name="SendCrashReports">Send crash reports</string>
+  <string name="SendCrashReportsInfo">Send an anonymous report when moeGramX crashes, so issues get fixed sooner and the app becomes more stable. Reports contain only technical details such as the error, app version and device model. They never include your messages, contacts or account data, and contain no analytics.</string>
+  <string name="AllowTestDcLogin">Allow test DC login</string>
+  <string name="AllowTestDcLoginInfo" formatted="true">Long press **Add Account** in the side menu to sign in on the Telegram test server.</string>
+  <string name="ChannelBottomBar">Channel bottom bar</string>
+  <string name="ChannelBottomBarInfo">Choose the action shown at the bottom of channels. If it isn\'t available, Discuss, Direct Messages or Mute is shown instead.</string>
+  <string name="CollapseBottomBarOnScroll">Collapse on scroll</string>
+  <string name="StaticBottomBar">Static bar</string>
+  <string name="NoOtherTelegramApp">No other Telegram app is installed</string>
+  <string name="DownloadsActive">Downloading</string>
+  <string name="RecentlyDownloaded">Recently downloaded</string>
+  <string name="PauseAll">Pause all</string>
+  <string name="ResumeAll">Resume all</string>
+  <string name="RemoveFromDownloads">Remove from downloads</string>
+  <string name="ClearDownloadsList">Clear download list</string>
+  <string name="PhotoSentFrom">Photo sent from %1$s</string>
+  <string name="DrawerItems">Side menu items</string>
+  <string name="DrawerSettingsLocked">Settings always stays in the side menu</string>
+  <string name="ScanQRFullSubtitleLink">Scan the QR code to log in or open a link.</string>
+  <string name="url_privacyMoePolicy" translatable="false">https://moe.kirao.cat/privacy</string>
   <string name="MoexPlugins">Plugins</string>
   <string name="MoexPluginsInstalled">Installed</string>
   <string name="MoexPluginsEmpty">No plugins installed.</string>

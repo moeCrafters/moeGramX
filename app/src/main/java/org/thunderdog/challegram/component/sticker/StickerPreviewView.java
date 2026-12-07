@@ -350,7 +350,7 @@ public class StickerPreviewView extends FrameLayoutFix implements FactorAnimator
       GifActor.addFreezeReason(currentSticker.getFullAnimation(), false);
     }
     this.currentSticker = sticker;
-    float radius = MoexConfig.roundedStickers ? Screen.dp(Theme.getBubbleMergeRadius()) : 0;
+    float radius = MoexConfig.stickerShape != MoexConfig.STICKER_SHAPE_DEFAULT ? Screen.dp(Theme.getBubbleMergeRadius()) : 0;
     if (!sticker.isMasks() && !disableEmojis) {
       this.emojiString = new EmojiString(sticker.getAllEmoji(), -1, paint);
     } else {

@@ -19,6 +19,7 @@ import android.graphics.RectF;
 import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewParent;
 
 import androidx.annotation.NonNull;
@@ -41,6 +42,7 @@ import org.thunderdog.challegram.theme.ColorId;
 import org.thunderdog.challegram.tool.Paints;
 import org.thunderdog.challegram.tool.Screen;
 import org.thunderdog.challegram.tool.UI;
+import org.thunderdog.challegram.util.text.BlockSwitches;
 import org.thunderdog.challegram.util.text.Highlight;
 import org.thunderdog.challegram.util.text.Text;
 import org.thunderdog.challegram.util.text.TextEntity;
@@ -56,6 +58,7 @@ import tgx.td.Td;
 public class TGMessageMedia extends TGMessage {
   // private MediaWrapper mediaWrapper;
   private @Nullable TextWrapper wrapper;
+  private final BlockSwitches blockSwitches = new BlockSwitches(new BlockSwitchListener());
 
   // Timer stuff
 
@@ -355,6 +358,7 @@ public class TGMessageMedia extends TGMessage {
           .setHighlightText(getHighlightedText(Highlight.Pool.KEY_MEDIA_CAPTION, fText.text))
           .addTextFlags(Text.FLAG_BIG_EMOJI)
           .setClickCallback(clickCallback());
+        this.wrapper.setBlockSwitches(blockSwitches);
         this.wrapper.setViewProvider(currentViews);
         if (Config.USE_NONSTRICT_TEXT_ALWAYS || !useBubbles()) {
           this.wrapper.addTextFlags(Text.FLAG_BOUNDS_NOT_STRICT);
@@ -560,7 +564,32 @@ public class TGMessageMedia extends TGMessage {
 
   @Override
   protected int getBottomLineContentWidth () {
-    return wrapper != null && Lang.rtl() == wrapper.getLastLineIsRtl() ? wrapper.getLastLineWidth() + (xBubblePaddingSmall + xBubblePadding) * 2 : BOTTOM_LINE_EXPAND_HEIGHT;
+    // Time goes below a code block or an expandable quote at the end
+    return wrapper != null && Lang.rtl() == wrapper.getLastLineIsRtl() &&
+      !(Config.CODE_BLOCK_TIME_BELOW && wrapper.endsWithCodeBlock()) &&
+      !wrapper.endsWithExpandableQuote() ?
+      wrapper.getLastLineWidth() + (xBubblePaddingSmall + xBubblePadding) * 2 :
+      BOTTOM_LINE_EXPAND_HEIGHT;
+  }
+
+  @Override
+  protected int getSwitchingTextCount () {
+    return 1;
+  }
+
+  @Override
+  protected @Nullable Text getSwitchingText (int index) {
+    return wrapper != null ? wrapper.getCurrent() : null;
+  }
+
+  @Override
+  protected BlockSwitches getBlockSwitches (int index) {
+    return blockSwitches;
+  }
+
+  @Override
+  protected boolean isSwitchingTextTranslated (int index) {
+    return translatedText != null;
   }
 
   /*@Override
@@ -630,6 +659,9 @@ public class TGMessageMedia extends TGMessage {
 
     if (wrapper != null) {
       float alpha = getTranslationLoadingAlphaValue();
+      wrapper.setCodeBlockEnd(
+        useBubbles() ? getTextX(view, wrapper, true) : Text.NO_CODE_BLOCK_END
+      );
       wrapper.draw(c, getTextX(view, wrapper, false), getTextX(view, wrapper, true), Config.MOVE_BUBBLE_TIME_RTL_TO_LEFT ? 0 : getBubbleTimePartWidth(), startY + mosaicWrapper.getHeight() + Screen.dp(TEXT_MARGIN), null, alpha, view.getTextMediaReceiver());
     }
   }
@@ -641,7 +673,7 @@ public class TGMessageMedia extends TGMessage {
       if (useBubbles())
         return (getActualRightContentEdge() - xBubblePadding - xBubblePaddingSmall);
       if (useFullWidth())
-        return view.getMeasuredWidth() - getRealContentX();
+        return getRealContentX() + getRealContentMaxWidth();
       int startX = getContentX();
       return Math.max(startX + mosaicWrapper.getWidth(), startX + wrapper.getWidth());
     } else {
@@ -699,7 +731,7 @@ public class TGMessageMedia extends TGMessage {
 
   // Hot touch
 
-  private boolean scheduledHotOpen, hotOpened;
+  private boolean scheduledHotOpen, hotOpened, hotReopen;
   private float hotStartX, hotStartY;
   private CancellableRunnable hotOpen;
 
@@ -725,6 +757,7 @@ public class TGMessageMedia extends TGMessage {
       public void act () {
         if (scheduledHotOpen && hotOpen == this) {
           hotOpen = null;
+          scheduledHotOpen = false;
           openHot(view);
         }
       }
@@ -749,10 +782,21 @@ public class TGMessageMedia extends TGMessage {
         if (c != null) {
           c.hideSoftwareKeyboard();
         }
-        secretController = MediaViewController.openSecret(this);
-        if (secretController == null) {
+        secretController = MediaViewController.openSecret(this, hotReopen);
+        if (secretController == null || secretController.isDestroyed()) {
           currentParent.requestDisallowInterceptTouchEvent(false);
           hotOpened = false;
+          secretController = null;
+        } else {
+          MediaViewController controller = secretController;
+          controller.addDestroyListener(() -> {
+            if (secretController == controller) {
+              currentParent.requestDisallowInterceptTouchEvent(false);
+              hotOpened = false;
+              currentParent = null;
+              secretController = null;
+            }
+          });
         }
       }
     }
@@ -834,6 +878,7 @@ public class TGMessageMedia extends TGMessage {
       switch (e.getAction()) {
         case MotionEvent.ACTION_DOWN: {
           cancelScheduledHotOpening(view, false);
+          hotReopen = !isOutgoing() && isHotTimerStarted();
           hotStartX = e.getX();
           hotStartY = e.getY();
           scheduledHotOpen = hotStartX >= cellLeft && hotStartX <= cellRight && hotStartY >= cellTop && hotStartY <= cellBottom;
@@ -844,9 +889,12 @@ public class TGMessageMedia extends TGMessage {
           break;
         }
         case MotionEvent.ACTION_MOVE: {
-          if (scheduledHotOpen && Math.max(Math.abs(hotStartX - e.getX()), Math.abs(hotStartY - e.getY())) > Screen.getTouchSlop()) {
-            cancelScheduledHotOpening(view, false);
-            return true;
+          if (Math.max(Math.abs(hotStartX - e.getX()), Math.abs(hotStartY - e.getY())) > Screen.getTouchSlop()) {
+            hotReopen = false;
+            if (scheduledHotOpen) {
+              cancelScheduledHotOpening(view, false);
+              return true;
+            }
           }
           break;
         }
@@ -861,9 +909,12 @@ public class TGMessageMedia extends TGMessage {
         }
         case MotionEvent.ACTION_UP: {
           if (scheduledHotOpen) {
-            cancelScheduledHotOpening(view, true);
+            cancelScheduledHotOpening(view, !hotReopen);
+            if (hotReopen) {
+              openHot(view);
+            }
           }
-          if (hotOpened) {
+          if (hotOpened && !(hotReopen && e.getEventTime() - e.getDownTime() < ViewConfiguration.getLongPressTimeout())) {
             closeHot(view, false, true);
           }
           break;

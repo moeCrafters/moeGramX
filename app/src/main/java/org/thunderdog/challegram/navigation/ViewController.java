@@ -3559,6 +3559,10 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
     return true;
   }
 
+  public View getNavigationLayerView () {
+    return getValue();
+  }
+
   public boolean preventRootInteractions () {
     return false;
   }
@@ -3717,6 +3721,7 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
     public CameraController.QrCodeListener qrCodeListener;
     public @StringRes int qrModeSubtitle;
     public boolean qrModeDebug;
+    public boolean qrAcceptLinks;
     public @AvatarPickerMode int avatarPickerMode;
 
     public MediaViewDelegate delegate;
@@ -3782,6 +3787,11 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
 
     public CameraOpenOptions qrModeDebug (boolean qrModeDebug) {
       this.qrModeDebug = qrModeDebug;
+      return this;
+    }
+
+    public CameraOpenOptions qrAcceptLinks (boolean qrAcceptLinks) {
+      this.qrAcceptLinks = qrAcceptLinks;
       return this;
     }
   }

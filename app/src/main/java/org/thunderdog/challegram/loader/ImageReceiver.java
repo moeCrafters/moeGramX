@@ -987,7 +987,9 @@ public class ImageReceiver implements Watcher, ValueAnimator.AnimatorUpdateListe
     final int fileId1 = file1 != null && persistentId1 == null ? file1.getId() : 0;
     final int fileId2 = file2 != null && persistentId2 == null ? file2.getId() : 0;
 
-    return fileType1 == fileType2 && fileId1 == fileId2 && StringUtils.equalsOrBothEmpty(persistentId1, persistentId2);
+    // Loads are shared by keys, and one key may have files of several ids, e.g. merged by TDLib
+    return (fileType1 == fileType2 && fileId1 == fileId2 &&
+      StringUtils.equalsOrBothEmpty(persistentId1, persistentId2)) || sameFiles(file1, file2);
   }
 
   @Override
@@ -1083,7 +1085,7 @@ public class ImageReceiver implements Watcher, ValueAnimator.AnimatorUpdateListe
   public void setPaintAlpha (float factor) {
     int bitmapAlpha = metadataPaint.getAlpha();
     savedAlpha = Color.rgb(repeatPaint != null ? repeatPaint.getAlpha() : bitmapAlpha, roundPaint != null ? roundPaint.getAlpha() : bitmapAlpha, bitmapAlpha);
-    final int alpha = (int) (255f * MathUtils.clamp(factor));
+    final int alpha = (int) (255f * MathUtils.clamp(factor) * this.alpha);
     if (roundPaint != null)
       roundPaint.setAlpha(alpha);
     if (repeatPaint != null)

@@ -16,6 +16,7 @@ import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import org.drinkless.tdlib.TdApi;
 import org.thunderdog.challegram.R;
 import org.thunderdog.challegram.core.Lang;
 import org.thunderdog.challegram.data.TD;
@@ -43,6 +44,7 @@ public class MessageOptionsController extends BottomSheetViewController.BottomSh
   private Options options;
   private long[] emojiPackIds;
   private long emojiPackFirstEmoji;
+  private @Nullable TdApi.FormattedText platformText;
   private View.OnClickListener listener;
   private OptionsAdapter adapter;
   private ThemeListenerList themeProvider;
@@ -61,6 +63,7 @@ public class MessageOptionsController extends BottomSheetViewController.BottomSh
     this.listener = args.listener;
     this.emojiPackIds = args.emojiPackIds;
     this.emojiPackFirstEmoji = args.emojiPackFirstEmoji;
+    this.platformText = args.platformText;
     this.hideWindowDelegate = args.hideWindowDelegate;
   }
 
@@ -86,7 +89,7 @@ public class MessageOptionsController extends BottomSheetViewController.BottomSh
 
   @Override
   protected void onCreateView (Context context, CustomRecyclerView recyclerView) {
-    adapter = new OptionsAdapter(context, this, options, emojiPackFirstEmoji, emojiPackIds, listener, themeProvider);
+    adapter = new OptionsAdapter(context, this, options, emojiPackFirstEmoji, emojiPackIds, platformText, listener, themeProvider);
     LinearLayoutManager manager = new LinearLayoutManager(context);
     addThemeInvalidateListener(recyclerView);
     recyclerView.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -105,13 +108,15 @@ public class MessageOptionsController extends BottomSheetViewController.BottomSh
     public View.OnClickListener listener;
     public long[] emojiPackIds;
     public long emojiPackFirstEmoji;
+    public @Nullable TdApi.FormattedText platformText;
     public Runnable hideWindowDelegate;
 
-    public Args (Options options, View.OnClickListener listener, long emojiPackFirstEmoji, long[] emojiPackIds, Runnable hideWindowDelegate) {
+    public Args (Options options, View.OnClickListener listener, long emojiPackFirstEmoji, long[] emojiPackIds, @Nullable TdApi.FormattedText platformText, Runnable hideWindowDelegate) {
       this.options = options;
       this.listener = listener;
       this.emojiPackIds = emojiPackIds;
       this.emojiPackFirstEmoji = emojiPackFirstEmoji;
+      this.platformText = platformText;
       this.hideWindowDelegate = hideWindowDelegate;
     }
   }
@@ -164,6 +169,7 @@ public class MessageOptionsController extends BottomSheetViewController.BottomSh
     private final ThemeListenerList themeProvider;
     private final long[] emojiPackIds;
     private final long emojiPackFirstEmoji;
+    private final @Nullable TdApi.FormattedText platformText;
 
     private int textInfoPosition, emojiInfoPosition, subtitlePosition;
 
@@ -202,7 +208,7 @@ public class MessageOptionsController extends BottomSheetViewController.BottomSh
     public static final int TYPE_EMOJI_PACK_INFO = 2;
     public static final int TYPE_SUBTITLE = 3;
 
-    OptionsAdapter (Context context, MessageOptionsController parent, Options options, long emojiPackFirstEmoji, long[] emojiPackIds, View.OnClickListener onClickListener, @Nullable ThemeListenerList themeProvider) {
+    OptionsAdapter (Context context, MessageOptionsController parent, Options options, long emojiPackFirstEmoji, long[] emojiPackIds, @Nullable TdApi.FormattedText platformText, View.OnClickListener onClickListener, @Nullable ThemeListenerList themeProvider) {
       this.parent = parent;
       this.tdlib = parent.tdlib();
       this.onClickListener = onClickListener;
@@ -211,9 +217,10 @@ public class MessageOptionsController extends BottomSheetViewController.BottomSh
       this.themeProvider = themeProvider;
       this.emojiPackIds = emojiPackIds;
       this.emojiPackFirstEmoji = emojiPackFirstEmoji;
+      this.platformText = platformText;
 
       this.subtitlePosition = options.subtitle != null ? 0 : -1;
-      this.emojiInfoPosition = emojiPackIds.length > 0 ? (subtitlePosition + 1) : -1;
+      this.emojiInfoPosition = emojiPackIds.length > 0 || platformText != null ? (subtitlePosition + 1) : -1;
       this.textInfoPosition = StringUtils.isEmpty(options.info) ? -1 : (Math.max(emojiInfoPosition, subtitlePosition) + 1);
     }
 
@@ -278,7 +285,7 @@ public class MessageOptionsController extends BottomSheetViewController.BottomSh
           textView.setId(R.id.btn_emojiPackInfoButton);
           textView.setTextSize(15f);
           textView.setTextColorId(ColorId.textLight);
-          textView.update(emojiPackFirstEmoji, emojiPackIds, new ClickableSpan() {
+          textView.update(emojiPackFirstEmoji, emojiPackIds, platformText, new ClickableSpan() {
             @Override
             public void onClick (@NonNull View widget) {
               parent.listener.onClick(textView);

@@ -12,14 +12,10 @@
   <string name="DisableCommandsButton">Ukryj przycisk komend</string>
   <string name="DisableCameraButton">Ukryj przycisk aparatu</string>
   <string name="DisableRecordButton">Ukryj przycisk nagrywania</string>
-  <string name="MoexChatsSettings">Opcje czatów</string>
   <string name="MoexStickersCount">Naklejki</string>
   <string name="DisableStickerTimestamp">Ukryj czas na naklejkach</string>
-  <string name="RoundedStickers">Zaokrąglone naklejki</string>
   <string name="DrawerOptions">Ustawienia menu głównego</string>
   <string name="hidePhoneNumber">Ukryj numer telefonu</string>
-  <string name="EnableFeatures">Włącz przełączniki funkcji</string>
-  <string name="FeaturesButtonInfo">Pokaż przycisk ustawień eksperymentalnych w menu głównym</string>
   <string name="ExperimentalOptions">Ustawienia eksperymentalne</string>
   <string name="PhoneHidden">Telefon ukryty</string>
   <string name="showIdProfile">Pokaż ID użytkowników w profilach</string>
@@ -27,7 +23,6 @@
   <string name="MoexAbout">O aplikacji</string>
   <string name="MoexAboutText" formatted="true">**moeGramX** jest słodkim, bogatym w funkcje i nieco eksperymentalnym klientem bazującym na oficjalnym kodzie źródłowym i TDLib. Zaproponuj funkcje, zgłoś problemy lub po prostu porozmawiaj na naszym czacie!</string>
   <string name="HideCameraButtonInfo">Ta opcja przynosi przycisk aparatu z panelu wiadomości do menu załączania</string>
-  <string name="IncreaseRecents">Zwiększ liczbę ostatnich naklejek</string>
   <string name="hideMessagesBadge">Ukryj plakietkę nieprzeczytanych wiadomości</string>
   <string name="changeSizeLimit">Rozdzielczość zdjęć</string>
   <string name="changeSizeLimitInfo">Zmień rozdzielczość wysyłanych zdjęć</string>

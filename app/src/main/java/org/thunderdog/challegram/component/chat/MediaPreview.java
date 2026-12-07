@@ -45,15 +45,23 @@ public abstract class MediaPreview implements ListAnimator.Measurable {
   }*/
 
   public static MediaPreview valueOf (Tdlib tdlib, TdApi.Video video, int size, int cornerRadius, boolean hasSpoiler) {
-    if (video.thumbnail != null || video.minithumbnail != null) {
-      return new MediaPreviewSimple(tdlib, size, cornerRadius, video.thumbnail, video.minithumbnail, hasSpoiler);
+    return newThumbnailPreview(tdlib, video.thumbnail, video.minithumbnail, size, cornerRadius, hasSpoiler, false);
+  }
+
+  public static MediaPreview valueOf (Tdlib tdlib, TdApi.Animation animation, int size, int cornerRadius, boolean hasSpoiler) {
+    return newThumbnailPreview(tdlib, animation.thumbnail, animation.minithumbnail, size, cornerRadius, hasSpoiler, false);
+  }
+
+  private static MediaPreview newThumbnailPreview (Tdlib tdlib, TdApi.Thumbnail thumbnail, TdApi.Minithumbnail minithumbnail, int size, int cornerRadius, boolean hasSpoiler, boolean thumbnailOnly) {
+    if (thumbnail != null || minithumbnail != null) {
+      return new MediaPreviewSimple(tdlib, size, cornerRadius, thumbnail, minithumbnail, hasSpoiler ? MediaPreviewSimple.IconType.FIRE : MediaPreviewSimple.IconType.NONE, thumbnailOnly);
     }
     return null;
   }
 
-  public static MediaPreview valueOf (Tdlib tdlib, TdApi.Animation animation, int size, int cornerRadius, boolean hasSpoiler) {
-    if (animation.thumbnail != null || animation.minithumbnail != null) {
-      return new MediaPreviewSimple(tdlib, size, cornerRadius, animation.thumbnail, animation.minithumbnail, hasSpoiler);
+  private static MediaPreview newStickerPreview (Tdlib tdlib, @Nullable TdApi.Sticker sticker, int size, int cornerRadius, boolean thumbnailOnly) {
+    if (sticker != null && (!thumbnailOnly || sticker.thumbnail != null)) {
+      return new MediaPreviewSimple(tdlib, size, cornerRadius, sticker, thumbnailOnly);
     }
     return null;
   }
@@ -74,12 +82,15 @@ public abstract class MediaPreview implements ListAnimator.Measurable {
   }
 
   public static MediaPreview valueOf (Tdlib tdlib, TdApi.Game game, int size, int cornerRadius) {
-    if (game.animation != null) {
+    return newGamePreview(tdlib, game, size, cornerRadius, false);
+  }
+
+  private static MediaPreview newGamePreview (Tdlib tdlib, TdApi.Game game, int size, int cornerRadius, boolean thumbnailOnly) {
+    if (game.animation != null && (game.animation.minithumbnail != null || game.animation.thumbnail != null)) {
       // animation preview
-      if (game.animation.minithumbnail != null || game.animation.thumbnail != null) {
-        return new MediaPreviewSimple(tdlib, size, cornerRadius, game.animation.thumbnail, game.animation.minithumbnail);
-      }
-    } else if (game.photo != null) {
+      return newThumbnailPreview(tdlib, game.animation.thumbnail, game.animation.minithumbnail, size, cornerRadius, false, thumbnailOnly);
+    }
+    if (game.photo != null) {
       TdApi.PhotoSize thumbnail = Td.findSmallest(game.photo);
       if (thumbnail != null || game.photo.minithumbnail != null) {
         return new MediaPreviewSimple(tdlib, size, cornerRadius, TD.toThumbnail(thumbnail), game.photo.minithumbnail);
@@ -205,6 +216,7 @@ public abstract class MediaPreview implements ListAnimator.Measurable {
       case TdApi.LinkPreviewTypeVideoChat.CONSTRUCTOR:
       case TdApi.LinkPreviewTypeWebApp.CONSTRUCTOR:
       case TdApi.LinkPreviewTypeRequestManagedBot.CONSTRUCTOR:
+      case TdApi.LinkPreviewTypeBotInvite.CONSTRUCTOR:
       case TdApi.LinkPreviewTypeEmbeddedAnimationPlayer.CONSTRUCTOR:
       case TdApi.LinkPreviewTypeExternalAudio.CONSTRUCTOR:
       case TdApi.LinkPreviewTypeExternalVideo.CONSTRUCTOR:
@@ -213,19 +225,23 @@ public abstract class MediaPreview implements ListAnimator.Measurable {
         break;
       }
       default:
-        Td.assertLinkPreviewType_883de866();
+        Td.assertLinkPreviewType_821de27a();
         throw Td.unsupported(linkPreview.type);
     }
     return false;
   }
 
   public static MediaPreview valueOf (Tdlib tdlib, TdApi.Message message, @Nullable ContentPreview preview, int size, int cornerRadius) {
+    return valueOf(tdlib, message, preview, size, cornerRadius, false);
+  }
+
+  public static MediaPreview valueOf (Tdlib tdlib, TdApi.Message message, @Nullable ContentPreview preview, int size, int cornerRadius, boolean thumbnailOnly) {
     Tdlib.Album album = preview != null ? preview.getAlbum() : null;
     if (album != null) {
       // TODO album preview?
       TdApi.Message firstMessage = album.messages.get(album.messages.size() - 1);
       if (firstMessage != message) {
-        return valueOf(tdlib, firstMessage, null, size, cornerRadius);
+        return valueOf(tdlib, firstMessage, null, size, cornerRadius, thumbnailOnly);
       }
     }
 
@@ -238,20 +254,17 @@ public abstract class MediaPreview implements ListAnimator.Measurable {
             case TdApi.LinkPreviewTypeVideo.CONSTRUCTOR: {
               TdApi.LinkPreviewTypeVideo video = (TdApi.LinkPreviewTypeVideo) linkPreview.type;
               if (video.video != null) {
-                return valueOf(tdlib, video.video, size, cornerRadius, false);
+                return newThumbnailPreview(tdlib, video.video.thumbnail, video.video.minithumbnail, size, cornerRadius, false, thumbnailOnly);
               }
               break;
             }
             case TdApi.LinkPreviewTypeSticker.CONSTRUCTOR: {
               TdApi.LinkPreviewTypeSticker sticker = (TdApi.LinkPreviewTypeSticker) linkPreview.type;
-              return new MediaPreviewSimple(tdlib, cornerRadius, size, sticker.sticker);
+              return newStickerPreview(tdlib, sticker.sticker, size, cornerRadius, thumbnailOnly);
             }
             case TdApi.LinkPreviewTypeAnimation.CONSTRUCTOR: {
               TdApi.LinkPreviewTypeAnimation animation = (TdApi.LinkPreviewTypeAnimation) linkPreview.type;
-              if (animation.animation.thumbnail != null || animation.animation.minithumbnail != null) {
-                return new MediaPreviewSimple(tdlib, size, cornerRadius, animation.animation.thumbnail, animation.animation.minithumbnail);
-              }
-              break;
+              return newThumbnailPreview(tdlib, animation.animation.thumbnail, animation.animation.minithumbnail, size, cornerRadius, false, thumbnailOnly);
             }
             case TdApi.LinkPreviewTypeVideoNote.CONSTRUCTOR: {
               TdApi.LinkPreviewTypeVideoNote videoNote = (TdApi.LinkPreviewTypeVideoNote) linkPreview.type;
@@ -294,6 +307,7 @@ public abstract class MediaPreview implements ListAnimator.Measurable {
             case TdApi.LinkPreviewTypeGiftAuction.CONSTRUCTOR:
             case TdApi.LinkPreviewTypeLiveStory.CONSTRUCTOR:
             case TdApi.LinkPreviewTypeRequestManagedBot.CONSTRUCTOR:
+            case TdApi.LinkPreviewTypeBotInvite.CONSTRUCTOR:
             case TdApi.LinkPreviewTypeUser.CONSTRUCTOR:
             case TdApi.LinkPreviewTypeVideoChat.CONSTRUCTOR:
             case TdApi.LinkPreviewTypeGroupCall.CONSTRUCTOR:
@@ -306,7 +320,7 @@ public abstract class MediaPreview implements ListAnimator.Measurable {
               break;
             }
             default:
-              Td.assertLinkPreviewType_883de866();
+              Td.assertLinkPreviewType_821de27a();
               throw Td.unsupported(linkPreview.type);
           }
         }
@@ -335,10 +349,7 @@ public abstract class MediaPreview implements ListAnimator.Measurable {
             }
             case TdApi.PaidMediaVideo.CONSTRUCTOR: {
               TdApi.PaidMediaVideo paidVideo = (TdApi.PaidMediaVideo) media;
-              if (paidVideo.video.thumbnail != null || paidVideo.video.minithumbnail != null) {
-                return valueOf(tdlib, paidVideo.video, size, cornerRadius, false);
-              }
-              break;
+              return newThumbnailPreview(tdlib, paidVideo.video.thumbnail, paidVideo.video.minithumbnail, size, cornerRadius, false, thumbnailOnly);
             }
             case TdApi.PaidMediaUnsupported.CONSTRUCTOR: {
               // TODO(server): preview fallback?
@@ -353,16 +364,25 @@ public abstract class MediaPreview implements ListAnimator.Measurable {
       }
       case TdApi.MessageLocation.CONSTRUCTOR: {
         // map preview
-        return valueOf(tdlib, ((TdApi.MessageLocation) message.content).location, null, size, cornerRadius);
+        if (!thumbnailOnly) {
+          return valueOf(tdlib, ((TdApi.MessageLocation) message.content).location, null, size, cornerRadius);
+        }
+        break;
       }
       case TdApi.MessageLiveLocation.CONSTRUCTOR: {
         // map preview
-        return valueOf(tdlib, ((TdApi.MessageLiveLocation) message.content).location.location, null, size, cornerRadius);
+        if (!thumbnailOnly) {
+          return valueOf(tdlib, ((TdApi.MessageLiveLocation) message.content).location.location, null, size, cornerRadius);
+        }
+        break;
       }
       case TdApi.MessageVenue.CONSTRUCTOR: {
         // map preview
-        TdApi.Venue venue = ((TdApi.MessageVenue) message.content).venue;
-        return valueOf(tdlib, venue, null, size, cornerRadius);
+        if (!thumbnailOnly) {
+          TdApi.Venue venue = ((TdApi.MessageVenue) message.content).venue;
+          return valueOf(tdlib, venue, null, size, cornerRadius);
+        }
+        break;
       }
       case TdApi.MessageChatChangePhoto.CONSTRUCTOR: {
         TdApi.ChatPhoto photo = ((TdApi.MessageChatChangePhoto) message.content).photo;
@@ -374,15 +394,15 @@ public abstract class MediaPreview implements ListAnimator.Measurable {
       }
       case TdApi.MessageVideo.CONSTRUCTOR: {
         TdApi.MessageVideo messageVideo = (TdApi.MessageVideo) message.content;
-        return valueOf(tdlib, messageVideo.video, size, cornerRadius, messageVideo.isSecret || messageVideo.hasSpoiler);
+        return newThumbnailPreview(tdlib, messageVideo.video.thumbnail, messageVideo.video.minithumbnail, size, cornerRadius, messageVideo.isSecret || messageVideo.hasSpoiler, thumbnailOnly);
       }
       case TdApi.MessageAnimation.CONSTRUCTOR: {
         TdApi.MessageAnimation messageAnimation = (TdApi.MessageAnimation) message.content;
-        return valueOf(tdlib, messageAnimation.animation, size, cornerRadius, messageAnimation.isSecret || messageAnimation.hasSpoiler);
+        return newThumbnailPreview(tdlib, messageAnimation.animation.thumbnail, messageAnimation.animation.minithumbnail, size, cornerRadius, messageAnimation.isSecret || messageAnimation.hasSpoiler, thumbnailOnly);
       }
       case TdApi.MessageGame.CONSTRUCTOR: {
         TdApi.Game game = ((TdApi.MessageGame) message.content).game;
-        return valueOf(tdlib, game, size, cornerRadius);
+        return newGamePreview(tdlib, game, size, cornerRadius, thumbnailOnly);
       }
       case TdApi.MessageDocument.CONSTRUCTOR: {
         // doc preview
@@ -399,7 +419,7 @@ public abstract class MediaPreview implements ListAnimator.Measurable {
       }
       case TdApi.MessageSticker.CONSTRUCTOR: {
         TdApi.Sticker sticker = ((TdApi.MessageSticker) message.content).sticker;
-        return new MediaPreviewSimple(tdlib, size, cornerRadius, sticker);
+        return newStickerPreview(tdlib, sticker, size, cornerRadius, thumbnailOnly);
       }
       case TdApi.MessageVideoNote.CONSTRUCTOR: {
         TdApi.MessageVideoNote messageVideoNote = (TdApi.MessageVideoNote) message.content;
@@ -413,33 +433,23 @@ public abstract class MediaPreview implements ListAnimator.Measurable {
       }
       case TdApi.MessageGiftedPremium.CONSTRUCTOR: {
         TdApi.MessageGiftedPremium giftedPremium = (TdApi.MessageGiftedPremium) message.content;
-        if (giftedPremium.sticker != null)
-          return new MediaPreviewSimple(tdlib, size, cornerRadius, giftedPremium.sticker);
-        break;
+        return newStickerPreview(tdlib, giftedPremium.sticker, size, cornerRadius, thumbnailOnly);
       }
       case TdApi.MessageGiftedStars.CONSTRUCTOR: {
         TdApi.MessageGiftedStars giftedStars = (TdApi.MessageGiftedStars) message.content;
-        if (giftedStars.sticker != null)
-          return new MediaPreviewSimple(tdlib, size, cornerRadius, giftedStars.sticker);
-        break;
+        return newStickerPreview(tdlib, giftedStars.sticker, size, cornerRadius, thumbnailOnly);
       }
       case TdApi.MessageGiftedGrams.CONSTRUCTOR: {
         TdApi.MessageGiftedGrams giftedGram = (TdApi.MessageGiftedGrams) message.content;
-        if (giftedGram.sticker != null)
-          return new MediaPreviewSimple(tdlib, size, cornerRadius, giftedGram.sticker);
-        break;
+        return newStickerPreview(tdlib, giftedGram.sticker, size, cornerRadius, thumbnailOnly);
       }
       case TdApi.MessagePremiumGiftCode.CONSTRUCTOR: {
         TdApi.Sticker sticker = ((TdApi.MessagePremiumGiftCode) message.content).sticker;
-        if (sticker != null)
-          return new MediaPreviewSimple(tdlib, size, cornerRadius, sticker);
-        break;
+        return newStickerPreview(tdlib, sticker, size, cornerRadius, thumbnailOnly);
       }
       case TdApi.MessageGiveaway.CONSTRUCTOR: {
         TdApi.Sticker sticker = ((TdApi.MessageGiveaway) message.content).sticker;
-        if (sticker != null)
-          return new MediaPreviewSimple(tdlib, size, cornerRadius, sticker);
-        break;
+        return newStickerPreview(tdlib, sticker, size, cornerRadius, thumbnailOnly);
       }
       case TdApi.MessageExpiredPhoto.CONSTRUCTOR:
       case TdApi.MessageExpiredVideo.CONSTRUCTOR:
@@ -496,6 +506,7 @@ public abstract class MediaPreview implements ListAnimator.Measurable {
       case TdApi.MessageUpgradedGift.CONSTRUCTOR:
       case TdApi.MessageUpgradedGiftPurchaseOffer.CONSTRUCTOR:
       case TdApi.MessageUpgradedGiftPurchaseOfferRejected.CONSTRUCTOR:
+      case TdApi.MessageUpgradedGiftOnChainPurchaseOffer.CONSTRUCTOR:
       case TdApi.MessageStakeDice.CONSTRUCTOR:
       case TdApi.MessageRefundedUpgradedGift.CONSTRUCTOR:
       case TdApi.MessageContactRegistered.CONSTRUCTOR:
@@ -520,18 +531,21 @@ public abstract class MediaPreview implements ListAnimator.Measurable {
       case TdApi.MessageChatOwnerChanged.CONSTRUCTOR:
       case TdApi.MessageChatOwnerLeft.CONSTRUCTOR:
       case TdApi.MessageManagedBotCreated.CONSTRUCTOR:
+      case TdApi.MessageBotInvite.CONSTRUCTOR:
       case TdApi.MessagePollOptionAdded.CONSTRUCTOR:
       case TdApi.MessagePollOptionDeleted.CONSTRUCTOR:
       case TdApi.MessageChatAddedToCommunity.CONSTRUCTOR:
       case TdApi.MessageChatRemovedFromCommunity.CONSTRUCTOR:
       case TdApi.MessageTonConnectRequest.CONSTRUCTOR:
       case TdApi.MessageTonWalletTransfer.CONSTRUCTOR:
+      case TdApi.MessageUnpaidMessagesAllowedByLink.CONSTRUCTOR:
+      case TdApi.MessageWidget.CONSTRUCTOR:
       case TdApi.MessageUnsupported.CONSTRUCTOR: {
         // No media preview.
         break;
       }
       default: {
-        Td.assertMessageContent_f7758f8b();
+        Td.assertMessageContent_e4738066();
         throw Td.unsupported(message.content);
       }
     }
@@ -553,6 +567,10 @@ public abstract class MediaPreview implements ListAnimator.Measurable {
 
   public final int getCornerRadius () {
     return cornerRadius;
+  }
+
+  public boolean isContentBlurred () {
+    return false;
   }
 
   @Override

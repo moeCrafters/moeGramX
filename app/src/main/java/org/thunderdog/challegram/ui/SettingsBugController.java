@@ -16,6 +16,7 @@ package org.thunderdog.challegram.ui;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.util.SparseIntArray;
@@ -35,6 +36,7 @@ import org.thunderdog.challegram.R;
 import org.thunderdog.challegram.U;
 import org.thunderdog.challegram.component.base.SettingView;
 import org.thunderdog.challegram.config.Config;
+import org.thunderdog.challegram.config.Device;
 import org.thunderdog.challegram.core.Background;
 import org.thunderdog.challegram.core.Lang;
 import org.thunderdog.challegram.data.TD;
@@ -43,6 +45,7 @@ import org.thunderdog.challegram.navigation.DoubleHeaderView;
 import org.thunderdog.challegram.navigation.SettingsWrap;
 import org.thunderdog.challegram.navigation.SettingsWrapBuilder;
 import org.thunderdog.challegram.navigation.ViewController;
+import org.thunderdog.challegram.telegram.CallProblems;
 import org.thunderdog.challegram.telegram.GlobalTokenStateListener;
 import org.thunderdog.challegram.telegram.Tdlib;
 import org.thunderdog.challegram.telegram.TdlibAccount;
@@ -172,7 +175,7 @@ public class SettingsBugController extends RecyclerViewController<SettingsBugCon
     }
     switch (section) {
       case Section.MAIN:
-        return BuildConfig.VERSION_NAME;
+        return U.getVersionName();
       case Section.UTILITIES:
         return Lang.getString(R.string.TestMode);
       case Section.PUSH:
@@ -867,6 +870,14 @@ public class SettingsBugController extends RecyclerViewController<SettingsBugCon
             items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
           items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_secret_disableNetwork, 0, "Force disable network", Settings.instance().forceDisableNetwork()));
         }
+        if (testerLevel >= Tdlib.TesterLevel.ADMIN &&
+          Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+          if (items.size() > initialSize) {
+            items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
+          }
+          items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_fullScreenAlerts, 0,
+            Device.IS_SAMSUNG ? R.string.FullScreenAlerts : R.string.FullScreenNotifications));
+        }
         if (Config.QR_AVAILABLE) {
           if (testerLevel >= Tdlib.TesterLevel.ADMIN || Settings.instance().needDisableQrProcessing()) {
             if (items.size() > initialSize)
@@ -1000,7 +1011,7 @@ public class SettingsBugController extends RecyclerViewController<SettingsBugCon
 
           if (crash == null) {
             tdlib.getTesterLevel(level -> {
-              this.testerLevel = level;
+              this.testerLevel = Math.max(testerLevel, level);
               tdlib.uiExecute(() -> {
                 if (!isDestroyed()) {
                   int i = adapter.indexOfViewById(R.id.btn_pushService);
@@ -1009,12 +1020,12 @@ public class SettingsBugController extends RecyclerViewController<SettingsBugCon
                   }
                   if (i == -1)
                     return;
-                  if (level > Tdlib.TesterLevel.NONE) {
+                  if (testerLevel > Tdlib.TesterLevel.NONE) {
                     adapter.getItems().add(i + 1, new ListItem(ListItem.TYPE_SEPARATOR_FULL));
                     adapter.getItems().add(i + 2, new ListItem(ListItem.TYPE_SETTING, R.id.btn_testingUtils, 0, R.string.TestMode, false));
                     adapter.notifyItemRangeInserted(i + 1, 2);
                     i += 2;
-                    if (level <= Tdlib.TesterLevel.READER) {
+                    if (testerLevel <= Tdlib.TesterLevel.READER) {
                       adapter.addItem(i + 2, new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, Strings.buildMarkdown(this, "To unlock more Testing Utilities you have to be a member of @tgandroidtests.", null), false));
                     }
                   } else {
@@ -1120,7 +1131,8 @@ public class SettingsBugController extends RecyclerViewController<SettingsBugCon
     } else if (viewId == R.id.btn_update) {
       Intents.openSelfGooglePlay();
     } else if (viewId == R.id.btn_shareError) {
-      Intents.shareText(U.getUsefulMetadata(null) + "\n" + crash.message);
+      String details = U.getUsefulMetadata(null) + "\n" + crash.message;
+      Intents.shareText(TD.toExpandableQuoteCopyText(details));
     } else if (viewId == R.id.btn_eraseDatabase) {
       if (isErasingData)
         return;
@@ -1284,6 +1296,8 @@ public class SettingsBugController extends RecyclerViewController<SettingsBugCon
       Settings.instance().forceRevokeAllFeaturePrompts();
     } else if (viewId == R.id.btn_secret_forceTdlibRestarts) {
       TdlibManager.instance().setForceTdlibRestarts(adapter.toggleView(v));
+    } else if (viewId == R.id.btn_fullScreenAlerts) {
+      CallProblems.openSettings(context, CallProblems.Type.FULL_SCREEN_INTENT_DENIED);
     } else if (viewId == R.id.btn_secret_forceTcpInCalls) {
       Settings.instance().setForceTcpInCalls(adapter.toggleView(v));
     } else if (viewId == R.id.btn_test_database) {

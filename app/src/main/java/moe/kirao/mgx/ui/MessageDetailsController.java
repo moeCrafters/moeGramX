@@ -35,6 +35,7 @@ import org.jetbrains.annotations.NotNull;
 import org.thunderdog.challegram.R;
 import org.thunderdog.challegram.U;
 import org.thunderdog.challegram.component.base.SettingView;
+import org.thunderdog.challegram.core.Background;
 import org.thunderdog.challegram.core.Lang;
 import org.thunderdog.challegram.data.TGMessage;
 import org.thunderdog.challegram.data.ThreadInfo;
@@ -91,6 +92,7 @@ public class MessageDetailsController extends RecyclerViewController<MessageDeta
   }
 
   private final Args args;
+  private SettingsAdapter adapter;
   private ContentInfo contentInfo;
 
   public MessageDetailsController (Context context, Tdlib tdlib, Args args) {
@@ -136,7 +138,7 @@ public class MessageDetailsController extends RecyclerViewController<MessageDeta
   }
 
   @SuppressLint("SwitchIntDef")
-  private ContentInfo buildContentInfo () {
+  private ContentInfo buildContentInfo (boolean probeFiles) {
     TdApi.Message msg = args.msg;
     String text = "", path = "", formattedSize = "", mime = "", name = "";
     String resolution = "", duration = "", bitrate = "", emoji = "", platform = "";
@@ -157,7 +159,9 @@ public class MessageDetailsController extends RecyclerViewController<MessageDeta
         formattedSize = formatSize(file.expectedSize);
         mime = U.resolveMimeType(file.local.path);
         resolution = photoSize.width + "x" + photoSize.height;
-        platform = SystemUtils.identifyFileHeader(path, 64);
+        if (probeFiles) {
+          platform = SystemUtils.identifyFileHeader(path, 64);
+        }
         int dcId = SystemUtils.getDcIdFromRemoteId(sizes[0].photo.remote.id);
         dcName = dcId != 0 ? "DC" + dcId + ", " + ChatUtils.getDCName(dcId) : "";
         break;
@@ -170,8 +174,10 @@ public class MessageDetailsController extends RecyclerViewController<MessageDeta
         formattedSize = formatSize(document.document.size);
         mime = document.mimeType;
         name = document.fileName;
-        U.MediaMetadata meta = U.getMediaMetadata(document.document.local.path);
-        resolution = meta != null ? meta.width + "x" + meta.height : getDocumentRes(document.document.local.path);
+        if (probeFiles) {
+          U.MediaMetadata meta = U.getMediaMetadata(document.document.local.path);
+          resolution = meta != null ? meta.width + "x" + meta.height : getDocumentRes(document.document.local.path);
+        }
         break;
       }
       case TdApi.MessageVideo.CONSTRUCTOR: {
@@ -184,8 +190,8 @@ public class MessageDetailsController extends RecyclerViewController<MessageDeta
         name = video.fileName;
         resolution = video.width + "x" + video.height;
         duration = video.duration != 0 ? DateUtils.formatElapsedTime(video.duration) : "";
-        U.MediaMetadata meta = U.getMediaMetadata(video.video.local.path);
-        bitrate = (meta != null ? meta.bitrate / 1000 : video.video.expectedSize / video.duration * 8 / 1000) + " Kbps";
+        U.MediaMetadata meta = probeFiles ? U.getMediaMetadata(video.video.local.path) : null;
+        bitrate = meta != null ? meta.bitrate / 1000 + " Kbps" : video.duration != 0 ? video.video.expectedSize / video.duration * 8 / 1000 + " Kbps" : "";
         break;
       }
       case TdApi.MessageSticker.CONSTRUCTOR: {
@@ -201,7 +207,7 @@ public class MessageDetailsController extends RecyclerViewController<MessageDeta
       case TdApi.MessageAudio.CONSTRUCTOR: {
         TdApi.MessageAudio messageAudio = (TdApi.MessageAudio) msg.content;
         TdApi.Audio audio = messageAudio.audio;
-        U.MediaMetadata meta = U.getMediaMetadata(audio.audio.local.path);
+        U.MediaMetadata meta = probeFiles ? U.getMediaMetadata(audio.audio.local.path) : null;
         text = messageAudio.caption.text;
         path = audio.audio.local.path;
         formattedSize = formatSize(audio.audio.expectedSize);
@@ -233,19 +239,19 @@ public class MessageDetailsController extends RecyclerViewController<MessageDeta
         formattedSize = formatSize(voiceNote.voice.expectedSize);
         mime = voiceNote.mimeType;
         duration = DateUtils.formatElapsedTime(voiceNote.duration);
-        U.MediaMetadata meta = U.getMediaMetadata(voiceNote.voice.local.path);
-        bitrate = (meta != null ? meta.bitrate / 1000 : voiceNote.voice.expectedSize / voiceNote.duration * 8 / 1000) + " Kbps";
+        U.MediaMetadata meta = probeFiles ? U.getMediaMetadata(voiceNote.voice.local.path) : null;
+        bitrate = meta != null ? meta.bitrate / 1000 + " Kbps" : voiceNote.duration != 0 ? voiceNote.voice.expectedSize / voiceNote.duration * 8 / 1000 + " Kbps" : "";
         break;
       }
       case TdApi.MessageVideoNote.CONSTRUCTOR: {
         TdApi.VideoNote videoNote = ((TdApi.MessageVideoNote) msg.content).videoNote;
-        U.MediaMetadata meta = U.getMediaMetadata(videoNote.video.local.path);
+        U.MediaMetadata meta = probeFiles ? U.getMediaMetadata(videoNote.video.local.path) : null;
         path = videoNote.video.local.path;
         formattedSize = formatSize(videoNote.video.expectedSize);
         mime = U.resolveMimeType(videoNote.video.local.path);
         duration = DateUtils.formatElapsedTime(videoNote.duration);
         resolution = meta != null ? meta.width + "x" + meta.height : "";
-        bitrate = (meta != null ? meta.bitrate / 1000 : videoNote.video.expectedSize / videoNote.duration * 8 / 1000) + " Kbps";
+        bitrate = meta != null ? meta.bitrate / 1000 + " Kbps" : videoNote.duration != 0 ? videoNote.video.expectedSize / videoNote.duration * 8 / 1000 + " Kbps" : "";
         break;
       }
       case TdApi.MessageAnimatedEmoji.CONSTRUCTOR: {
@@ -496,9 +502,9 @@ public class MessageDetailsController extends RecyclerViewController<MessageDeta
 
   @Override
   protected void onCreateView (@NotNull Context context, @NotNull CustomRecyclerView recyclerView) {
-    contentInfo = buildContentInfo();
+    contentInfo = buildContentInfo(false);
 
-    SettingsAdapter adapter = new SettingsAdapter(this) {
+    adapter = new SettingsAdapter(this) {
       @Override
       protected void setValuedSetting (@NotNull ListItem item, @NotNull SettingView view, boolean isUpdate) {
         view.setDrawModifier(item.getDrawModifier());
@@ -550,6 +556,21 @@ public class MessageDetailsController extends RecyclerViewController<MessageDeta
       }
     };
 
+    adapter.setItems(buildItems(), false);
+    recyclerView.setAdapter(adapter);
+
+    Background.instance().post(() -> {
+      ContentInfo probed = buildContentInfo(true);
+      runOnUiThreadOptional(() -> {
+        if (!probed.equals(contentInfo)) {
+          contentInfo = probed;
+          adapter.setItems(buildItems(), false);
+        }
+      });
+    });
+  }
+
+  private ArrayList<ListItem> buildItems () {
     ArrayList<ListItem> items = new ArrayList<>();
     items.add(new ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL));
     items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, getContentHeaderRes()));
@@ -630,7 +651,6 @@ public class MessageDetailsController extends RecyclerViewController<MessageDeta
     }
     items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
 
-    adapter.setItems(items, false);
-    recyclerView.setAdapter(adapter);
+    return items;
   }
 }

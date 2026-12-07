@@ -13,14 +13,10 @@
   <string name="DisableCommandsButton">Comandos</string>
   <string name="DisableCameraButton">Cámara</string>
   <string name="DisableRecordButton">Multimedia</string>
-  <string name="MoexChatsSettings">Opciones de chat</string>
   <string name="MoexStickersCount">Stickers</string>
   <string name="DisableStickerTimestamp">Ocultar hora en stickers</string>
-  <string name="RoundedStickers">Stickers redondeados</string>
   <string name="DrawerOptions">Opciones del cajón</string>
   <string name="hidePhoneNumber">Ocultar número de teléfono</string>
-  <string name="EnableFeatures">Permitir debug opciones</string>
-  <string name="FeaturesButtonInfo">Mostrar funciones experimentales como pruebas de DC interruptor o un botón de interruptores de opciones en diversos escenarios</string>
   <string name="ExperimentalOptions">Opciones experimentales</string>
   <string name="PhoneHidden">Número oculto</string>
   <string name="showIdProfile">Mostrar ID de usuario en perfiles</string>
@@ -28,7 +24,6 @@
   <string name="MoexAbout">Acerca de</string>
   <string name="MoexAboutText" formatted="true">**moeGramX** — es un lindo cliente experimental rico en funciones basado en las fuentes oficiales y TDlib. ¡Siéntase libre de sugerir algunas funciones, reportar problemas o simplemente chatear en nuestro grupo de Discusión!</string>
   <string name="HideCameraButtonInfo">Ocultar la opción de botón de cámara también añade un botón de cámara al fondo del menú de adjuntos</string>
-  <string name="IncreaseRecents">Incrementar stickers recientes</string>
   <string name="hideMessagesBadge">Ocultar icono de mensajes no leídos</string>
   <string name="MoexCuteSettings">Un pequeño moe va a un largo camino ~</string>
   <string name="changeSizeLimit">Resolución de fotos</string>

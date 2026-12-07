@@ -84,7 +84,7 @@ public class ModernOptions {
             onAgree.run();
           } else if (optionItemId == R.id.btn_privacyPolicy) {
             onCancel.run();
-            context.tdlib().ui().openUrl(context, Lang.getStringSecure(R.string.url_privacyPolicy), new TdlibUi.UrlOpenParameters().forceInstantView());
+            context.tdlib().ui().openUrl(context, Lang.getStringSecure(R.string.url_privacyMoePolicy), new TdlibUi.UrlOpenParameters().forceInstantView());
           } else if (optionItemId == R.id.btn_cancel) {
             onCancel.run();
           }

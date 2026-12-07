@@ -354,6 +354,12 @@ public class SearchManager {
     if (this.contextId != currentContextId && !isCheck) {
       return;
     }
+    if (tdlib.isBotAccount()) {
+      if (!isCheck) {
+        searchGlobalChats(currentContextId, chatList, query);
+      }
+      return;
+    }
     boolean passThrough = !StringUtils.isEmpty(query);
     if (!isCheck) {
       if (passThrough) {
@@ -741,6 +747,9 @@ public class SearchManager {
   }
 
   private void addRecentlyFoundChat (@Nullable TGFoundChat chat, boolean allowAwaitingPool) {
+    if (tdlib.isBotAccount()) {
+      return;
+    }
     if (isOpen) {
       if (chat != null) {
         awaitingFoundChats.add(chat);
@@ -833,6 +842,7 @@ public class SearchManager {
   }
 
   private static final int MIN_USERNAME_LENGTH = 2;
+  private static final int MIN_RESOLVABLE_USERNAME_LENGTH = 4;
 
   private void searchGlobalChats (final int currentContextId, final TdApi.ChatList chatList, final @Nullable String query) {
     if (contextId != currentContextId) {
@@ -860,7 +870,8 @@ public class SearchManager {
     };
     runnable.removeOnCancel(UI.getAppHandler());
 
-    if (StringUtils.isEmpty(query)) {
+    if (StringUtils.isEmpty(query) || (tdlib.isBotAccount() && (usernameQuery.length() < MIN_RESOLVABLE_USERNAME_LENGTH || !TD.matchUsername(usernameQuery)))) {
+      // limit search results to one's that available only for bots
       clearGlobalChats();
       clearMessages();
       onEndReached();
@@ -869,15 +880,19 @@ public class SearchManager {
 
     tdlib.ui().post(runnable);
 
-    tdlib.send(new TdApi.SearchPublicChats(usernameQuery, null), (remoteChats, error) -> {
+    tdlib.client().send(tdlib.isBotAccount()
+      ? new TdApi.SearchPublicChat(usernameQuery)
+      : new TdApi.SearchPublicChats(usernameQuery, null), result -> {
       if (contextId == currentContextId) {
         runnable.cancel();
         final ArrayList<TGFoundChat> foundChats;
-        if (error != null) {
-          Log.i("SearchPublicChats error, showing no results: %s", TD.toErrorString(error));
+        if (result.getConstructor() == TdApi.Error.CONSTRUCTOR) {
+          Log.i("Public chat search error, showing no results: %s", TD.toErrorString(result));
           foundChats = null;
         } else {
-          long[] chatIds = remoteChats.chatIds;
+          long[] chatIds = result.getConstructor() == TdApi.Chat.CONSTRUCTOR
+            ? new long[] {((TdApi.Chat) result).id}
+            : ((TdApi.Chats) result).chatIds;
           foundChats = new ArrayList<>(chatIds.length);
           parseResult(tdlib, listener, searchFlags & (~FLAG_ONLY_CONTACTS), foundChats, chatList, chatIds, usernameQuery, true, null);
         }
@@ -957,7 +972,7 @@ public class SearchManager {
     if (this.contextId != currentContextId || isLoadingMessages) {
       return;
     }
-    if ((searchFlags & FLAG_NEED_MESSAGES) == 0) {
+    if (tdlib.isBotAccount() || (searchFlags & FLAG_NEED_MESSAGES) == 0) {
       onEndReached();
       return;
     }

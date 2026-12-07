@@ -44,9 +44,11 @@ import org.thunderdog.challegram.component.attach.CustomItemAnimator;
 import org.thunderdog.challegram.component.base.TogglerView;
 import org.thunderdog.challegram.config.Config;
 import org.thunderdog.challegram.core.Lang;
+import org.thunderdog.challegram.support.RippleSupport;
 import org.thunderdog.challegram.support.ViewSupport;
 import org.thunderdog.challegram.telegram.GlobalAccountListener;
 import org.thunderdog.challegram.telegram.GlobalCountersListener;
+import org.thunderdog.challegram.telegram.GlobalCallProblemsListener;
 import org.thunderdog.challegram.telegram.GlobalTokenStateListener;
 import org.thunderdog.challegram.telegram.SessionListener;
 import org.thunderdog.challegram.telegram.Tdlib;
@@ -72,11 +74,14 @@ import org.thunderdog.challegram.ui.ListItem;
 import org.thunderdog.challegram.ui.PeopleController;
 import org.thunderdog.challegram.ui.SettingsAdapter;
 import org.thunderdog.challegram.ui.SettingsController;
+import org.thunderdog.challegram.ui.SettingsThemeController;
+import org.thunderdog.challegram.ui.camera.CameraController;
 import org.thunderdog.challegram.unsorted.Settings;
 import org.thunderdog.challegram.unsorted.Test;
 import org.thunderdog.challegram.util.StringList;
 import org.thunderdog.challegram.widget.BaseView;
 import org.thunderdog.challegram.widget.ForceTouchView;
+import org.thunderdog.challegram.widget.SeparatorView;
 import org.thunderdog.challegram.widget.ShadowView;
 import org.thunderdog.challegram.widget.TimerView;
 
@@ -95,8 +100,14 @@ import me.vkryl.core.lambda.CancellableRunnable;
 import tgx.td.ChatId;
 import tgx.td.ChatPosition;
 import moe.kirao.mgx.MoexConfig;
+import moe.kirao.mgx.ui.SettingsMoexController;
 
-public class DrawerController extends ViewController<Void> implements View.OnClickListener, Settings.ProxyChangeListener, GlobalAccountListener, GlobalCountersListener, BaseView.CustomControllerProvider, BaseView.ActionListProvider, View.OnLongClickListener, TdlibSettingsManager.NotificationProblemListener, TdlibOptionListener, SessionListener, GlobalTokenStateListener, SystemBackEventListener {
+public class DrawerController extends ViewController<Void> implements
+  View.OnClickListener, Settings.ProxyChangeListener, GlobalAccountListener, GlobalCountersListener,
+  BaseView.CustomControllerProvider, BaseView.ActionListProvider, View.OnLongClickListener,
+  TdlibSettingsManager.NotificationProblemListener, TdlibOptionListener, SessionListener,
+  GlobalTokenStateListener, SystemBackEventListener, MoexConfig.SettingsChangeListener,
+  GlobalCallProblemsListener {
   private int currentWidth, shadowWidth;
 
   private boolean isVisible;
@@ -122,6 +133,10 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
 
   private RecyclerView recyclerView;
   private ItemTouchHelper touchHelper;
+
+  private FrameLayoutFix nightModeBar;
+  private DrawerItemView nightModeView;
+  private TogglerView nightModeToggler;
 
   private final ListItem proxyItem = new ListItem(ListItem.TYPE_DRAWER_ITEM_WITH_RADIO_SEPARATED, R.id.btn_proxy, R.drawable.baseline_security_24, R.string.Proxy);
 
@@ -190,6 +205,11 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
   }
 
   @Override
+  public void onCallProblemsChanged () {
+    checkSettingsClickBait();
+  }
+
+  @Override
   public void onNotificationProblemsAvailabilityChanged (Tdlib tdlib, boolean available) {
     checkSettingsClickBait();
   }
@@ -235,6 +255,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
     recyclerView.setPadding(systemInsets.left, 0, 0, systemInsets.bottom);
     recyclerView.setClipToPadding(systemInsets.left == 0 && systemInsets.bottom == 0);
     headerView.setPadding(systemInsets.left, 0, 0, 0);
+    nightModeBar.setPadding(systemInsets.left, 0, 0, systemInsets.bottom);
   }
 
   private int currentWidth () {
@@ -273,7 +294,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
     contentView.addView(headerView);
 
     FrameLayoutFix.LayoutParams params = FrameLayoutFix.newParams(currentWidth - shadowWidth, ViewGroup.LayoutParams.MATCH_PARENT);
-    params.setMargins(0, Screen.dp(148f) + HeaderView.getTopOffset(), 0, 0);
+    params.setMargins(0, Screen.dp(148f) + HeaderView.getTopOffset(), 0, Screen.dp(9f) + Screen.dp(52f));
 
     ArrayList<ListItem> items = new ArrayList<>();
     items.add(new ListItem(ListItem.TYPE_DRAWER_EMPTY));
@@ -283,40 +304,9 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
       headerView.getExpanderView().setExpanded(true, false);
     }
 
-    items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_contacts, R.drawable.baseline_perm_contact_calendar_24, R.string.Contacts));
-    items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_archive, R.drawable.baseline_archive_24, R.string.OpenArchive));
-    if (Settings.instance().chatFoldersEnabled()) {
-      items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_calls, R.drawable.baseline_call_24, R.string.Calls));
-    }
-    items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_savedMessages, R.drawable.baseline_bookmark_24, R.string.SavedMessages));
     this.settingsClickBait = getSettingsClickBait();
-    items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_settings, R.drawable.baseline_settings_24, R.string.Settings));
-    //items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_invite, R.drawable.baseline_person_add_24, R.string.InviteFriends));
-
     this.proxyAvailable = Settings.instance().getAvailableProxyCount() > 0;
-    if (proxyAvailable) {
-      proxyItem.setSelected(Settings.instance().getEffectiveProxyId() != Settings.PROXY_ID_NONE);
-      items.add(proxyItem);
-    }
-    items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_help, R.drawable.baseline_help_24, R.string.Help));
-    items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-    items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM_WITH_RADIO, R.id.btn_night, R.drawable.baseline_brightness_2_24, R.string.NightMode, R.id.btn_night, Theme.isDark()));
-    if (Test.NEED_CLICK) {
-      items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-      items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_reportBug, R.drawable.baseline_bug_report_24, Test.CLICK_NAME, false));
-    }
-    if (MoexConfig.enableTestFeatures || BuildConfig.EXPERIMENTAL) {
-      items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-      items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_featureToggles, R.drawable.outline_toggle_on_24, "Feature Toggles", false));
-    }
-    if (Settings.instance().inDeveloperMode()) {
-      items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-      items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_tdlib_clearLogs, R.drawable.baseline_bug_report_24, "Clear TDLib logs", false));
-      items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_tdlib_shareLogs, R.drawable.baseline_bug_report_24, "Send TDLib log", false));
-      /*if (BuildConfig.DEBUG) {
-        items.add(new SettingItem(SettingItem.TYPE_DRAWER_ITEM, R.id.btn_submitCrash, R.drawable.baseline_bug_report_24, "Crash app", false));
-      }*/
-    }
+    fillMenuItems(items);
 
     adapter = new SettingsAdapter(this) {
       @Override
@@ -364,6 +354,43 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
     recyclerView.setAdapter(adapter);
     recyclerView.setLayoutParams(params);
     contentView.addView(recyclerView);
+
+    nightModeView = new DrawerItemView(context, null);
+    nightModeView.setItemHeight(Screen.dp(52f));
+    nightModeView.setIcon(Screen.dp(18f), Screen.dp(13.5f), R.drawable.baseline_brightness_2_24);
+    nightModeView.setText(Lang.getString(R.string.NightMode));
+    nightModeView.setEnabled(false);
+    addThemeInvalidateListener(nightModeView);
+
+    nightModeToggler = new TogglerView(context);
+    nightModeToggler.init(Theme.isDark());
+    nightModeToggler.setId(R.id.btn_night);
+    nightModeToggler.setOnClickListener(this);
+    nightModeToggler.setLayoutParams(FrameLayoutFix.newParams(Screen.dp(74f), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER_VERTICAL | (Lang.rtl() ? Gravity.LEFT : Gravity.RIGHT)));
+    addThemeInvalidateListener(nightModeToggler);
+
+    FrameLayoutFix nightModeItem = new FrameLayoutFix(context);
+    nightModeItem.setId(R.id.btn_night);
+    Views.setClickable(nightModeItem);
+    RippleSupport.setTransparentSelector(nightModeItem);
+    nightModeItem.setOnClickListener(this);
+    FrameLayoutFix.LayoutParams nightModeParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(52f));
+    nightModeParams.topMargin = Screen.dp(9f);
+    nightModeItem.setLayoutParams(nightModeParams);
+    nightModeItem.addView(nightModeView);
+    nightModeItem.addView(nightModeToggler);
+
+    SeparatorView nightModeSeparator = SeparatorView.simpleSeparator(context, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(1f)), true);
+    addThemeInvalidateListener(nightModeSeparator);
+
+    nightModeBar = new FrameLayoutFix(context);
+    ViewSupport.setThemedBackground(nightModeBar, ColorId.filling, this);
+    nightModeBar.setPadding(systemInsets.left, 0, 0, systemInsets.bottom);
+    nightModeBar.setLayoutParams(FrameLayoutFix.newParams(currentWidth - shadowWidth, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+    nightModeBar.addView(nightModeSeparator);
+    nightModeBar.addView(nightModeItem);
+    contentView.addView(nightModeBar);
+    updateNightModeBar();
 
     touchHelper = new ItemTouchHelper(new ItemTouchHelper.Callback() {
       @Override
@@ -531,11 +558,103 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
     touchHelper.attachToRecyclerView(recyclerView);
 
     Settings.instance().addProxyListener(this);
+    MoexConfig.instance().addSettingsListener(this);
     TdlibManager.instance().global().addAccountListener(this);
     TdlibManager.instance().global().addCountersListener(this);
     TdlibManager.instance().global().addTokenStateListener(this);
+    TdlibManager.instance().global().addCallProblemsListener(this);
 
     return contentView;
+  }
+
+  private void fillMenuItems (List<ListItem> items) {
+    for (int drawerItem : MoexConfig.instance().getDrawerOrder()) {
+      if (!MoexConfig.isDrawerItemVisible(drawerItem)) {
+        continue;
+      }
+      ListItem item;
+      switch (drawerItem) {
+        case MoexConfig.DRAWER_ITEM_PROFILE:
+          item = new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_openProfile, R.drawable.baseline_account_circle_24, R.string.ProfileOptions);
+          break;
+        case MoexConfig.DRAWER_ITEM_CONTACTS:
+          item = new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_contacts, R.drawable.baseline_perm_contact_calendar_24, R.string.Contacts);
+          break;
+        case MoexConfig.DRAWER_ITEM_ARCHIVE:
+          item = new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_archive, R.drawable.baseline_archive_24, R.string.OpenArchive);
+          break;
+        case MoexConfig.DRAWER_ITEM_CALLS:
+          if (!Settings.instance().chatFoldersEnabled()) {
+            continue;
+          }
+          item = new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_calls, R.drawable.baseline_call_24, R.string.Calls);
+          break;
+        case MoexConfig.DRAWER_ITEM_SAVED_MESSAGES:
+          item = new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_savedMessages, R.drawable.baseline_bookmark_24, R.string.SavedMessages);
+          break;
+        case MoexConfig.DRAWER_ITEM_QR_LOGIN:
+          item = new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_qrLogin, R.drawable.xt3000_baseline_qrcode_scan_24, R.string.ScanQR);
+          break;
+        case MoexConfig.DRAWER_ITEM_SETTINGS:
+          item = new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_settings, R.drawable.baseline_settings_24, R.string.Settings);
+          break;
+        case MoexConfig.DRAWER_ITEM_MOEX_SETTINGS:
+          item = new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_moexSettings, R.drawable.templarian_baseline_flask_24, R.string.MoexSettings);
+          break;
+        case MoexConfig.DRAWER_ITEM_PROXY:
+          if (!proxyAvailable) {
+            continue;
+          }
+          proxyItem.setSelected(Settings.instance().getEffectiveProxyId() != Settings.PROXY_ID_NONE);
+          item = proxyItem;
+          break;
+        case MoexConfig.DRAWER_ITEM_HELP:
+          item = new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_help, R.drawable.baseline_help_24, R.string.Help);
+          break;
+        default:
+          continue;
+      }
+      items.add(item);
+    }
+    if (Test.NEED_CLICK) {
+      items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
+      items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_reportBug, R.drawable.baseline_bug_report_24, Test.CLICK_NAME, false));
+    }
+    if (BuildConfig.EXPERIMENTAL) {
+      items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
+      items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_featureToggles, R.drawable.outline_toggle_on_24, "Feature Toggles", false));
+    }
+    if (Settings.instance().inDeveloperMode()) {
+      items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
+      items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_tdlib_clearLogs, R.drawable.baseline_bug_report_24, "Clear TDLib logs", false));
+      items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_tdlib_shareLogs, R.drawable.baseline_bug_report_24, "Send TDLib log", false));
+      /*if (BuildConfig.DEBUG) {
+        items.add(new SettingItem(SettingItem.TYPE_DRAWER_ITEM, R.id.btn_submitCrash, R.drawable.baseline_bug_report_24, "Crash app", false));
+      }*/
+    }
+  }
+
+  private void rebuildMenuItems () {
+    int startIndex = showingAccounts ? adapter.indexOfViewById(R.id.btn_addAccount) + 2 : 1;
+    adapter.removeRange(startIndex, adapter.getItems().size() - startIndex);
+    List<ListItem> items = new ArrayList<>();
+    fillMenuItems(items);
+    adapter.getItems().addAll(startIndex, items);
+    adapter.notifyItemRangeInserted(startIndex, items.size());
+  }
+
+  @Override
+  public void onSettingsChanged (String key, Object newSettings, Object oldSettings) {
+    if ((MoexConfig.KEY_DRAWER_ITEMS.equals(key) || MoexConfig.KEY_DRAWER_ORDER.equals(key)) && adapter != null) {
+      rebuildMenuItems();
+      updateNightModeBar();
+    }
+  }
+
+  private void updateNightModeBar () {
+    boolean isVisible = MoexConfig.isDrawerItemVisible(MoexConfig.DRAWER_ITEM_NIGHT_MODE);
+    nightModeBar.setVisibility(isVisible ? View.VISIBLE : View.GONE);
+    Views.setBottomMargin(recyclerView, isVisible ? Screen.dp(9f) + Screen.dp(52f) : 0);
   }
 
   /*private static SettingItem newWalletItem () {
@@ -546,9 +665,11 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
   public void destroy () {
     super.destroy();
     Settings.instance().removeProxyListener(this);
+    MoexConfig.instance().removeSettingsListener(this);
     TdlibManager.instance().global().removeAccountListener(this);
     TdlibManager.instance().global().removeCountersListener(this);
     TdlibManager.instance().global().removeTokenStateListener(this);
+    TdlibManager.instance().global().removeCallProblemsListener(this);
   }
 
   @Override
@@ -578,11 +699,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
 
   @Override
   public void onThemeChanged (ThemeDelegate oldTheme, ThemeDelegate newTheme) {
-    int newItem = adapter.indexOfViewById(R.id.btn_night);
-    if (newItem != -1) {
-      ListItem item = adapter.getItems().get(newItem);
-      adapter.setToggled(item, newTheme.isDark());
-    }
+    nightModeToggler.setRadioEnabled(newTheme.isDark(), factor > 0f);
   }
 
   @Override
@@ -608,9 +725,14 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
       case Lang.EVENT_PACK_CHANGED:
       case Lang.EVENT_DIRECTION_CHANGED:
         adapter.notifyAllStringsChanged();
+        nightModeView.setText(Lang.getString(R.string.NightMode));
+        nightModeToggler.checkRtl(true);
         break;
       case Lang.EVENT_STRING_CHANGED:
         adapter.notifyStringChanged(arg1);
+        if (arg1 == R.string.NightMode) {
+          nightModeView.setText(Lang.getString(R.string.NightMode));
+        }
         break;
       case Lang.EVENT_DATE_FORMAT_CHANGED:
         // nothing to update
@@ -787,7 +909,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
       adapter.getItems().addAll(1, items);
       adapter.notifyItemRangeInserted(1, items.size());
     } else {
-      int count = adapter.indexOfViewById(R.id.btn_contacts) - 1;
+      int count = adapter.indexOfViewById(R.id.btn_addAccount) + 1;
       adapter.removeRange(1, count);
     }
   }
@@ -816,11 +938,15 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
     final int itemId = item.getId();
     if (itemId != R.id.account) {
       if (itemId == R.id.btn_addAccount) {
-        context.currentTdlib().getTesterLevel(level -> {
-          if (Config.ALLOW_DEBUG_DC || level >= Tdlib.TesterLevel.MIN_LEVEL_FOR_DEBUG_DC || MoexConfig.enableTestFeatures) {
-            context.currentTdlib().ui().addAccount(context, true, true);
-          }
-        });
+        if (Config.ALLOW_DEBUG_DC || MoexConfig.allowTestDcLogin) {
+          context.currentTdlib().ui().addAccount(context, true, true);
+        } else {
+          context.currentTdlib().getTesterLevel(level -> {
+            if (level >= Tdlib.TesterLevel.MIN_LEVEL_FOR_DEBUG_DC) {
+              context.currentTdlib().ui().addAccount(context, true, true);
+            }
+          });
+        }
       }
       return false;
     }
@@ -872,6 +998,13 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
       }*/
     } else if (viewId == R.id.btn_settings) {
       openSettings();
+    } else if (viewId == R.id.btn_openProfile) {
+      Tdlib tdlib = context.currentTdlib();
+      tdlib.ui().openPrivateProfile(context.navigation().getCurrentStackItem(), tdlib.myUserId(), null);
+    } else if (viewId == R.id.btn_qrLogin) {
+      openQrLoginScanner();
+    } else if (viewId == R.id.btn_moexSettings) {
+      openController(new SettingsMoexController(context, context.currentTdlib()));
     } else if (viewId == R.id.btn_proxy) {
       if (v instanceof TogglerView) {
         boolean value = Settings.instance().toggleProxySetting(Settings.PROXY_FLAG_ENABLED);
@@ -889,7 +1022,11 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
           }
         });
     } else if (viewId == R.id.btn_night) {
-      ThemeManager.instance().toggleNightMode();
+      if (v instanceof TogglerView) {
+        ThemeManager.instance().toggleNightMode();
+      } else {
+        openController(new SettingsThemeController(context, context.currentTdlib()));
+      }
     } else if (viewId == R.id.btn_bubble) {
       context().currentTdlib().settings().toggleChatStyle();
     } else if (viewId == R.id.btn_featureToggles) {
@@ -943,12 +1080,8 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
   public void onProxyAvailabilityChanged (boolean isAvailable) {
     if (this.proxyAvailable != isAvailable) {
       this.proxyAvailable = isAvailable;
-      if (isAvailable) {
-        int i = adapter.indexOfViewByIdReverse(R.id.btn_help);
-        adapter.addItem(i, proxyItem);
-      } else {
-        int i = adapter.indexOfViewById(R.id.btn_proxy);
-        adapter.removeItem(i);
+      if (MoexConfig.isDrawerItemVisible(MoexConfig.DRAWER_ITEM_PROXY)) {
+        rebuildMenuItems();
       }
     }
   }
@@ -960,7 +1093,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
     if (proxyItem.isSelected() == value) {
       return;
     }
-    if (proxyAvailable) {
+    if (proxyAvailable && MoexConfig.isDrawerItemVisible(MoexConfig.DRAWER_ITEM_PROXY)) {
       if (factor > 0f) {
         adapter.setToggled(proxyItem, value);
       } else {
@@ -983,6 +1116,24 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
 
   private void openSettings () {
     openController(new SettingsController(context, context.currentTdlib()));
+  }
+
+  private void openQrLoginScanner () {
+    Tdlib tdlib = context.currentTdlib();
+    close(0f, () -> {
+      ViewController<?> c = context.navigation().getCurrentStackItem();
+      c.openInAppCamera(new CameraOpenOptions().ignoreAnchor(true).noTrace(true).allowSystem(false).optionalMicrophone(true).mode(CameraController.MODE_QR).qrModeSubtitle(R.string.ScanQRFullSubtitleLink).qrAcceptLinks(true).qrCodeListener(qrCode ->
+        tdlib.send(new TdApi.GetInternalLinkType(qrCode), (linkType, error) -> {
+          if (linkType != null && linkType.getConstructor() == TdApi.InternalLinkTypeQrCodeAuthentication.CONSTRUCTOR) {
+            tdlib.confirmQrCodeAuthentication(qrCode, session ->
+              UI.showCustomToast(Lang.getStringSecure(session.isPasswordPending ? R.string.ScanQRAuthorizedToastPasswordPending : R.string.ScanQRAuthorizedToast, Lang.boldCreator(), session.applicationName), Toast.LENGTH_LONG, 0),
+              UI::showError);
+          } else {
+            runOnUiThreadOptional(() -> tdlib.ui().openUrl(c, qrCode, new TdlibUi.UrlOpenParameters().requireOpenPrompt()));
+          }
+        })
+      ));
+    });
   }
 
   private void openContacts () {

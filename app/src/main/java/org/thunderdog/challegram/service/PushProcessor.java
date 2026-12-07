@@ -32,6 +32,7 @@ import org.thunderdog.challegram.config.Config;
 import org.thunderdog.challegram.core.BaseThread;
 import org.thunderdog.challegram.core.Lang;
 import org.thunderdog.challegram.data.TD;
+import org.thunderdog.challegram.sync.SyncHelper;
 import org.thunderdog.challegram.sync.SyncTask;
 import org.thunderdog.challegram.sync.TemporaryNotification;
 import org.thunderdog.challegram.telegram.TdlibAccount;
@@ -77,7 +78,11 @@ public class PushProcessor {
   }
 
   public void processPush (long pushId, String payload, long sentTime, int ttl) {
+    boolean wasReceivingPushMessages = Settings.instance().isReceivingPushMessages();
     Settings.instance().trackPushMessageReceived(sentTime, System.currentTimeMillis(), ttl);
+    if (wasReceivingPushMessages != Settings.instance().isReceivingPushMessages()) {
+      SyncHelper.updatePeriodicSync(context);
+    }
 
     final int accountId = determineAccountId(pushId, payload, sentTime);
     if (accountId == TdlibAccount.NO_ID && (StringUtils.isEmpty(payload) || payload.equals("{}") || payload.equals("{\"badge\":\"0\"}"))) {
@@ -197,6 +202,11 @@ public class PushProcessor {
           TDLib.Tag.notifications(pushId, accountId, "Finishing without a foreground task, state: %s", stateToString(currentState));
           state.set(State.FINISHED);
           latch.countDown();
+          if (foregroundNotificationMayBeShown.get()) {
+            // A start that wasn't refused at once may run, e.g. one that answers after the wait
+            TDLib.Tag.notifications(pushId, accountId, "Foreground task requested, stopping it");
+            FetchNotificationService.stopForegroundTask(context, pushId, accountId);
+          }
 
           CancellableRunnable act = timeout.get();
           if (act != null) {

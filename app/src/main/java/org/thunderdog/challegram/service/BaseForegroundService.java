@@ -54,6 +54,8 @@ public abstract class BaseForegroundService extends Service {
   private static final String EXTRA_PUSH_ID    = "extra_push_id";
   private static final String EXTRA_ACCOUNT_ID = "extra_account_id";
   private static final String EXTRA_CALLBACK_ID = "extra_callback_id";
+  private static final String EXTRA_PERSISTENT = "extra_persistent";
+  private static final String EXTRA_CONTENT_ACTION = "extra_content_action";
 
   private static final String ACTION_START = "start";
   private static final String ACTION_STOP  = "stop";
@@ -63,12 +65,22 @@ public abstract class BaseForegroundService extends Service {
   private CharSequence activeText;
   private String activeChannelId;
   private int activeIconRes;
+  private int lastStartId;
 
   @Override
   public int onStartCommand (Intent intent, int flags, int startId) {
     synchronized (BaseForegroundService.class) {
-      String callbackId = intent != null ? intent.getStringExtra(EXTRA_CALLBACK_ID) : null;
-      String action = intent != null ? intent.getAction() : null;
+      lastStartId = startId;
+      if (intent == null) {
+        intent = newRestartIntent();
+        if (intent == null) {
+          TDLib.Tag.notifications("%s: nothing to restore after restart, startId=%d", getClass().getSimpleName(), startId);
+          stopSelfResult(startId);
+          return START_NOT_STICKY;
+        }
+      }
+      String callbackId = intent.getStringExtra(EXTRA_CALLBACK_ID);
+      String action = intent.getAction();
       TDLib.Tag.notifications("%s: handling %s, startId=%d", getClass().getSimpleName(), action, startId);
       boolean success;
       if (ACTION_START.equals(action)) {
@@ -81,8 +93,29 @@ public abstract class BaseForegroundService extends Service {
       if (!StringUtils.isEmpty(callbackId)) {
         invokeCallback(callbackId, success);
       }
-      return START_NOT_STICKY;
+      return hasPersistentTask() ? START_STICKY : START_NOT_STICKY;
     }
+  }
+
+  /**
+   * @return the start intent of the persistent task to restore when the system restarts the service, or {@code null} to stop it
+   */
+  @Nullable
+  protected Intent newRestartIntent () {
+    return null;
+  }
+
+  protected int getForegroundNotificationId () {
+    return TdlibNotificationManager.ID_FOREGROUND_PENDING_TASK;
+  }
+
+  private boolean hasPersistentTask () {
+    for (TaskInfo task : tasks) {
+      if (task.persistent) {
+        return true;
+      }
+    }
+    return false;
   }
 
   @Override
@@ -91,21 +124,48 @@ public abstract class BaseForegroundService extends Service {
     TDLib.Tag.notifications("%s.onTimeout(%d) received for service", getClass().getSimpleName(), startId);
   }
 
+  @Override
+  @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+  public void onTimeout (int startId, int fgsType) {
+    // Android 15 limits the time of a dataSync service and crashes the app unless it stops within
+    // seconds: its tasks end unfinished, and their work goes on or runs again without it
+    TDLib.Tag.notifications("%s.onTimeout(%d, %d) received for service, %d tasks ended",
+      getClass().getSimpleName(), startId, fgsType, tasks.size());
+    synchronized (BaseForegroundService.class) {
+      tasks.clear();
+      finishService();
+    }
+  }
+
   private static class TaskInfo {
     public final CharSequence title, text;
     public final String channelId;
     public final int iconRes;
     public final long pushId;
     public final int accountId;
+    public final boolean persistent;
+    public final String contentAction;
 
-    public TaskInfo (CharSequence title, CharSequence text, String channelId, int iconRes, long pushId, int accountId) {
+    public TaskInfo (CharSequence title, CharSequence text, String channelId, int iconRes, long pushId, int accountId, boolean persistent, String contentAction) {
       this.title = title;
       this.text = text;
       this.channelId = channelId;
       this.iconRes = iconRes;
       this.pushId = pushId;
       this.accountId = accountId;
+      this.persistent = persistent;
+      this.contentAction = contentAction;
     }
+  }
+
+  private int indexOfTask (long pushId, int accountId) {
+    for (int i = 0; i < tasks.size(); i++) {
+      TaskInfo task = tasks.get(i);
+      if (task.pushId == pushId && task.accountId == accountId) {
+        return i;
+      }
+    }
+    return -1;
   }
 
   private boolean handleStart (@NonNull Intent intent) {
@@ -118,8 +178,13 @@ public abstract class BaseForegroundService extends Service {
     int    iconRes     = intent.getIntExtra(EXTRA_ICON_RES, R.drawable.baseline_sync_white_24);
     long pushId        = intent.getLongExtra(EXTRA_PUSH_ID, 0);
     int accountId      = intent.getIntExtra(EXTRA_ACCOUNT_ID, TdlibAccount.NO_ID);
-    TaskInfo info = new TaskInfo(title, text, channelId, iconRes, pushId, accountId);
-    this.tasks.add(info);
+    TaskInfo info = new TaskInfo(title, text, channelId, iconRes, pushId, accountId, intent.getBooleanExtra(EXTRA_PERSISTENT, false), intent.getStringExtra(EXTRA_CONTENT_ACTION));
+    if (indexOfTask(pushId, accountId) != -1) {
+      // One push sends one stop, also when it asked for its start again
+      TDLib.Tag.notifications(pushId, accountId, "Task of this push already runs");
+    } else {
+      this.tasks.add(info);
+    }
 
     TDLib.Tag.notifications(pushId, accountId, "%s.handleStart() Title: %s  ChannelId: %s  Text: %s", getClass().getSimpleName(), title, channelId, text);
 
@@ -147,7 +212,11 @@ public abstract class BaseForegroundService extends Service {
 
   private void finishService () {
     stopForeground(true);
-    stopSelf();
+    // Not stopSelf(): a start that came meanwhile still waits for its startForeground
+    if (!stopSelfResult(lastStartId)) {
+      TDLib.Tag.notifications("%s: Started again after startId=%d, not stopping",
+        getClass().getSimpleName(), lastStartId);
+    }
 
     activeTitle = null;
     activeText = null;
@@ -159,12 +228,13 @@ public abstract class BaseForegroundService extends Service {
     int accountId    = intent.getIntExtra(EXTRA_ACCOUNT_ID, TdlibAccount.NO_ID);
     TDLib.Tag.notifications(pushId, accountId, "%s.handleStop()", getClass().getSimpleName());
 
-    TaskInfo lastTask;
-    if (tasks.isEmpty()) {
+    int index = indexOfTask(pushId, accountId);
+    TaskInfo task;
+    if (index == -1) {
       TDLib.Tag.notifications(pushId, accountId, "Bug: %s.handleStop() without handleStart()", getClass().getSimpleName());
-      lastTask = null;
+      task = null;
     } else {
-      lastTask = tasks.remove(tasks.size() - 1);
+      task = tasks.remove(index);
     }
 
     CharSequence title, text;
@@ -176,16 +246,17 @@ public abstract class BaseForegroundService extends Service {
       text = activeText;
       channelId = activeChannelId;
       iconRes = activeIconRes;
-    } else if (lastTask != null) {
-      title = lastTask.title;
-      text = lastTask.text;
-      channelId = lastTask.channelId;
-      iconRes = lastTask.iconRes;
+    } else if (task != null) {
+      title = task.title;
+      text = task.text;
+      channelId = task.channelId;
+      iconRes = task.iconRes;
     } else {
       title = Lang.getString(R.string.RetrievingMessages);
       text = null;
       channelId = U.getOtherNotificationChannel();
-      iconRes = 0;
+      // A notification without an icon is refused by startForeground
+      iconRes = R.drawable.baseline_sync_white_24;
     }
 
     if (StringUtils.isEmpty(channelId))
@@ -208,21 +279,23 @@ public abstract class BaseForegroundService extends Service {
   }
 
   private void postObligatoryForegroundNotification (CharSequence title, CharSequence text, String channelId, @DrawableRes int iconRes) {
+    String contentAction = null;
     if (!tasks.isEmpty()) {
       TaskInfo info = tasks.get(tasks.size() - 1);
       title = info.title;
       channelId = info.channelId;
       iconRes = info.iconRes;
       text = info.text;
+      contentAction = info.contentAction;
     }
     NotificationCompat.Builder b = new NotificationCompat.Builder(this, channelId)
       .setSmallIcon(iconRes)
       .setContentTitle(title)
-      .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), Intents.mutabilityFlags(false)));
+      .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class).setAction(contentAction), Intents.mutabilityFlags(false)));
     if (!StringUtils.isEmpty(text)) {
       b.setContentText(text);
     }
-    U.startForeground(this, TdlibNotificationManager.ID_FOREGROUND_PENDING_TASK, b.build());
+    U.startForeground(this, getForegroundNotificationId(), b.build());
   }
 
   @Nullable
@@ -242,6 +315,42 @@ public abstract class BaseForegroundService extends Service {
     int accountId,
     RunnableBool after
   ) {
+    Intent intent = newStartIntent(clazz, context, task, text, channelId, iconRes, pushId, accountId, false, null, null);
+    if (after != null) {
+      String callbackId = keyOf(accountId, pushId);
+      if (putCallback(callbackId, after) != null) {
+        TDLib.Tag.notifications(pushId, accountId, "Waiting for the pending start of this task");
+        return true;
+      }
+      intent.putExtra(EXTRA_CALLBACK_ID, callbackId);
+      if (!startForegroundService(context, intent, pushId, accountId)) {
+        removeCallback(callbackId, after);
+        return false;
+      }
+      return true;
+    }
+    return startForegroundService(context, intent, pushId, accountId);
+  }
+
+  /**
+   * Builds the intent {@link #startTask} sends and registers {@code after} for it.
+   *
+   * @param persistent whether the task keeps the service sticky until it's stopped, so the system restarts it through {@link #newRestartIntent()}
+   * @param contentAction the {@link MainActivity} action to run when the notification is tapped while the task is the latest one
+   */
+  public static <T extends BaseForegroundService> Intent newStartIntent (
+    Class<T> clazz,
+    @NonNull Context context,
+    @NonNull CharSequence task,
+    @Nullable CharSequence text,
+    @NonNull String channelId,
+    @DrawableRes int iconRes,
+    long pushId,
+    int accountId,
+    boolean persistent,
+    @Nullable String contentAction,
+    RunnableBool after
+  ) {
     if (StringUtils.isEmpty(channelId))
       throw new IllegalArgumentException(channelId);
     Intent intent = new Intent(context, clazz);
@@ -254,12 +363,16 @@ public abstract class BaseForegroundService extends Service {
       intent.putExtra(EXTRA_ICON_RES, iconRes);
     intent.putExtra(EXTRA_PUSH_ID, pushId);
     intent.putExtra(EXTRA_ACCOUNT_ID, accountId);
+    if (persistent)
+      intent.putExtra(EXTRA_PERSISTENT, true);
+    if (!StringUtils.isEmpty(contentAction))
+      intent.putExtra(EXTRA_CONTENT_ACTION, contentAction);
     if (after != null) {
       String callbackId = keyOf(accountId, pushId);
-      addCallback(callbackId, after);
+      putCallback(callbackId, after);
       intent.putExtra(EXTRA_CALLBACK_ID, callbackId);
     }
-    return startForegroundService(context, intent, pushId, accountId);
+    return intent;
   }
 
   public static <T extends BaseForegroundService> boolean stopTask (
@@ -294,10 +407,16 @@ public abstract class BaseForegroundService extends Service {
   }
 
   private static final Map<String, RunnableBool> callbacks = new LinkedHashMap<>();
-  private static void addCallback (String key, RunnableBool callback) {
+  private static RunnableBool putCallback (String key, RunnableBool callback) {
     synchronized (callbacks) {
-      if (callbacks.putIfAbsent(key, callback) != null) {
-        throw new IllegalStateException("Callback already present: " + key);
+      return callbacks.put(key, callback);
+    }
+  }
+
+  private static void removeCallback (String key, RunnableBool callback) {
+    synchronized (callbacks) {
+      if (callbacks.get(key) == callback) {
+        callbacks.remove(key);
       }
     }
   }

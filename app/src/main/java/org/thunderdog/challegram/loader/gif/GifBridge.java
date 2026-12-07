@@ -31,7 +31,6 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
 import me.vkryl.core.lambda.RunnableData;
-import tgx.td.Td;
 
 public class GifBridge {
   private static GifBridge instance;
@@ -46,7 +45,7 @@ public class GifBridge {
   private static final int THREAD_POOL_SIZE = 2;
   private final GifBridgeThread thread;
   private final HashMap<String, GifRecord> records = new HashMap<>();
-  private final HashMap<Integer, ArrayList<GifRecord>> fileIdToRecordList = new HashMap<>();
+  private final HashMap<String, ArrayList<GifRecord>> fileKeyToRecordList = new HashMap<>();
   private final ArrayList<GifRecord> playingRoundVideos = new ArrayList<>();
   // TODO: rework to executors
   private int lastUsedThread, lastUsedEmojiThread;
@@ -54,7 +53,7 @@ public class GifBridge {
   private final GifThread[] lottieThreads;
 
   private GifBridge () {
-    thread = new GifBridgeThread();
+    thread = new GifBridgeThread(this);
     // TODO: rework to executors
     threads = new GifThread[THREAD_POOL_SIZE];
     for (int i = 0; i < threads.length; i++) {
@@ -128,10 +127,10 @@ public class GifBridge {
       record = new GifRecord(file, actor, reference);
       synchronized (records) {
         records.put(key, record);
-        ArrayList<GifRecord> recordList = fileIdToRecordList.get(file.getFileId());
+        ArrayList<GifRecord> recordList = fileKeyToRecordList.get(file.getFileKey());
         if (recordList == null) {
           recordList = new ArrayList<>();
-          fileIdToRecordList.put(file.getFileId(), recordList);
+          fileKeyToRecordList.put(file.getFileKey(), recordList);
         }
         recordList.add(record);
         if (file.isRoundVideo()) {
@@ -181,10 +180,10 @@ public class GifBridge {
             itemsToRemove = new ArrayList<>();
           }
           itemsToRemove.add(entry.getKey());
-          int fileId = record.getFile().getFileId();
-          ArrayList<GifRecord> recordList = fileIdToRecordList.get(fileId);
+          String fileKey = record.getFile().getFileKey();
+          ArrayList<GifRecord> recordList = fileKeyToRecordList.get(fileKey);
           if (recordList != null && recordList.remove(record) && recordList.isEmpty()) {
-            fileIdToRecordList.remove(fileId);
+            fileKeyToRecordList.remove(fileKey);
           }
           if (record.getFile().isRoundVideo()) {
             playingRoundVideos.remove(record);
@@ -205,47 +204,29 @@ public class GifBridge {
     }
   }
 
-  // TG or HTTP reader thread
-  public boolean onProgress (Tdlib tdlib, int fileId, float progress) {
-    boolean found = false;
-
+  public void onUpdateFile (Tdlib tdlib, TdApi.UpdateFile update) {
+    TdApi.File file = update.file;
     synchronized (records) {
-      ArrayList<GifRecord> records = this.fileIdToRecordList.get(fileId);
+      ArrayList<GifRecord> records = this.fileKeyToRecordList.get(GifFile.toFileKey(tdlib, file));
       if (records != null) {
         for (GifRecord record : records) {
-          for (GifWatcherReference reference : record.getWatchers()) {
-            reference.gifProgress(record.getFile(), progress);
+          if (GifFile.accountId(record.getFile().tdlib()) == GifFile.accountId(tdlib)) {
+            thread.onUpdateFile(record.getActor(), file);
           }
-          record.getActor().cacheProgress(progress);
         }
-        found = true;
       }
     }
-
-    if (Log.isEnabled(Log.TAG_GIF_LOADER)) {
-      Log.d(Log.TAG_GIF_LOADER, "#%d: onProgress, progress: %f found: %b", fileId, progress, found);
-    }
-
-    return found;
   }
 
-  // TG or HTTP reader thread
-  public boolean onLoad (Tdlib tdlib, TdApi.File file) {
+  void dispatchProgress (GifFile file, float progress) {
     synchronized (records) {
-      ArrayList<GifRecord> records = this.fileIdToRecordList.get(file.id);
-      if (records != null) {
-        for (GifRecord record : records) {
-          if (Log.isEnabled(Log.TAG_GIF_LOADER)) {
-            Log.i(Log.TAG_GIF_LOADER, "#%d: onLoad", file.id);
-          }
-          TdApi.File localFile = record.getFile().getFile();
-          Td.copyTo(file, localFile);
-          thread.onLoad(record.getActor(), file);
+      GifRecord record = records.get(file.toString());
+      if (record != null) {
+        for (GifWatcherReference reference : record.getWatchers()) {
+          reference.gifProgress(record.getFile(), progress);
         }
-        return true;
       }
     }
-    return false;
   }
 
   // GifBridge thread
